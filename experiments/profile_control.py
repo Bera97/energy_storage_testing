@@ -16,6 +16,8 @@ MAXIMUM_STEPS = 100000
 LEAD_STEADY_CURRENT_A = 1e-3
 LEAD_MAXIMUM_FRACTION = 0.005
 REGULAR_UPDATE_FRACTION = 0.9
+EDGE_MAXIMUM_FACTOR = 0.02
+EDGE_CURRENT_MATCH_FRACTION = 0.02
 PARENT_FIELDS = tuple(PowerLimits.__dataclass_fields__)
 @dataclass(frozen=True)
 class ProfileLimits(PowerLimits):
@@ -25,6 +27,7 @@ class ProfileLimits(PowerLimits):
     zero_current_tolerance_a: float
     voltage_lead: bool = False
     regular_updates: bool = False
+    edge_compensation: bool = False
     def __post_init__(self):
         for key in PARENT_FIELDS:
             value = _number(getattr(self, key), key, zero=key in (
@@ -46,6 +49,8 @@ class ProfileLimits(PowerLimits):
             raise ValueError("voltage_lead must be true or false.")
         if type(self.regular_updates) is not bool:
             raise ValueError("regular_updates must be true or false.")
+        if type(self.edge_compensation) is not bool:
+            raise ValueError("edge_compensation must be true or false.")
         tolerance = _number(self.zero_current_tolerance_a, "zero_current_tolerance_a")
         if tolerance > self.maximum_current_a:
             raise ValueError("zero_current_tolerance_a must not exceed the current ceiling.")
@@ -101,6 +106,8 @@ class ProfileController(ConstantPowerController):
         self.pending_target = None
         self.target_in_force = None
         self.previous_sample = None
+        self.edge_learned = {}
+        self.edge_pending = None
     def _sample(self, sample, now, *, starting=False):
         if not isinstance(sample, PowerSample):
             raise ValueError("Expected a PowerSample.")
@@ -148,6 +155,29 @@ class ProfileController(ConstantPowerController):
             measured = -sample.current_a
             tolerance = max(limits.zero_current_tolerance_a, limits.relative_tolerance * target)
         return abs(measured - target) > tolerance
+    def _edge_key(self, value):
+        if (not self.limits.edge_compensation or value <= 0
+                or (self.requested_value is not None and value == self.requested_value)):
+            return None
+        return (self.requested_value, value)
+    @staticmethod
+    def _rising(key):
+        return key[0] is None or key[1] > key[0]
+    def _edge_factor(self, key):
+        learned = self.edge_learned
+        if key in learned:
+            return learned[key]
+        same = [v for k, v in learned.items() if self._rising(k) == self._rising(key)]
+        return sum(same) / len(same) if same else 0.0
+    def _learn_edge(self, sample):
+        pending, self.edge_pending = self.edge_pending, None
+        if pending is None:
+            return
+        key, used, value, command = pending
+        if abs(sample.current_a - command) > EDGE_CURRENT_MATCH_FRACTION * abs(command):
+            return
+        shortfall = (value + sample.voltage_v * sample.current_a) / value
+        self.edge_learned[key] = max(-EDGE_MAXIMUM_FACTOR, min(EDGE_MAXIMUM_FACTOR, used + shortfall))
     def _lead_voltage(self, sample, now, value):
         previous, self.previous_sample = self.previous_sample, sample
         limits = self.limits
@@ -176,8 +206,14 @@ class ProfileController(ConstantPowerController):
             return self._profile_decision("stop", sample, now, step, elapsed, value,
                                           reason="voltage_min")
         if limits.profile_kind == "power":
+            self._learn_edge(sample)
             predicted = self._lead_voltage(sample, now, value)
             command = 0.0 if value == 0 else -value / predicted
+            edge_key = self._edge_key(value)
+            if edge_key is not None:
+                factor = self._edge_factor(edge_key)
+                command *= 1.0 + factor
+                self.edge_pending = (edge_key, factor, value, command)
         else:
             command = 0.0 - value
         if not math.isfinite(command) or abs(command) > limits.maximum_current_a:

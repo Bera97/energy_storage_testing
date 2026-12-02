@@ -40,13 +40,16 @@ def _sections(document):
     if not any(value > 0 for _, value in parsed):
         raise ValueError("The profile must contain at least one discharging step.")
     control = _mapping(document["profile_control"], "profile_control",
-                       required=PROFILE_CONTROL_FIELDS, optional=("voltage_lead", "regular_updates"))
+                       required=PROFILE_CONTROL_FIELDS, optional=("voltage_lead", "regular_updates", "edge_compensation"))
     lead = control.get("voltage_lead", False)
     if type(lead) is not bool:
         raise ValueError("profile_control.voltage_lead must be true or false.")
     regular = control.get("regular_updates", False)
     if type(regular) is not bool:
         raise ValueError("profile_control.regular_updates must be true or false.")
+    edge = control.get("edge_compensation", False)
+    if type(edge) is not bool:
+        raise ValueError("profile_control.edge_compensation must be true or false.")
     control = {
         key: _number(control[key], f"profile_control.{key}",
                      allow_zero=key in ("absolute_tolerance_w", "startup_grace_s"))
@@ -54,6 +57,7 @@ def _sections(document):
     }
     control["voltage_lead"] = lead
     control["regular_updates"] = regular
+    control["edge_compensation"] = edge
     return profile["kind"], tuple(parsed), control
 def _stand_in(document, control):
     stand_in = deepcopy(document)
@@ -70,7 +74,8 @@ def _limits(base, kind, steps, control):
     return ProfileLimits(**values, profile_kind=kind, profile_steps=steps,
                          zero_current_tolerance_a=control["zero_current_tolerance_a"],
                          voltage_lead=control["voltage_lead"],
-                         regular_updates=control["regular_updates"])
+                         regular_updates=control["regular_updates"],
+                         edge_compensation=control["edge_compensation"])
 def validate_profile_discharge_test(document):
     from experiments.power_planning import validate_constant_power_sweep
     kind, steps, control = _sections(document)
