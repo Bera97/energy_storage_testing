@@ -1,4 +1,5 @@
-# Profile discharge trial (current profile). Preview only: hardware execution is not implemented yet.
+# Profile discharge trial (current profile). Supervised bench execution; timing limits sized to
+# measured hardware timing (runs 20261202_093410 and 20261202_103302). Not hardware-qualified.
 schema_version: 1
 experiment:
   type: profile_discharge_test
@@ -25,7 +26,7 @@ instrument:
   nplc: 1.0
 acquisition:
   interval_s: 0.2
-  maximum_sample_gap_s: 0.5
+  maximum_sample_gap_s: 1.5
 charge:
   mode: cc_cv
   current:
