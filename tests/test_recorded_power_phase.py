@@ -437,3 +437,13 @@ def test_malformed_cleanup_readbacks_raise_adapter_error_and_close(tmp_path):
     assert not ctx[1].is_connected
     assert manifest(tmp_path)["outcome"]["error_type"] == "PowerAdapterError"
     assert not (tmp_path / "phase/POWER_PHASE_COMPLETE").exists()
+
+def test_symlink_evidence_rejected_without_symlink_privilege(tmp_path, monkeypatch):
+    from pathlib import Path
+    execute(tmp_path)
+    target = tmp_path / "phase/power_samples.csv"
+    original = Path.is_symlink
+    monkeypatch.setattr(Path, "is_symlink", lambda self: self == target or original(self))
+    checked = validate_power_phase(tmp_path / "phase")
+    assert not checked["valid"]
+    assert "symlink" in checked["errors"][0].lower()

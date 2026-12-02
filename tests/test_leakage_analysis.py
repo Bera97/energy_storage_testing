@@ -121,3 +121,12 @@ def test_plot_is_written_when_matplotlib_is_available(profile, tmp_path):
     rig, run = recorded(profile, tmp_path)
     result = analyze_leakage_run(run, tmp_path / "out")
     assert result["plot_written"] is True and (tmp_path / "out" / PLOT_NAME).stat().st_size > 0
+
+def test_missing_matplotlib_skips_the_plot_but_keeps_the_analysis(profile, tmp_path, monkeypatch):
+    import sys
+    monkeypatch.setitem(sys.modules, "matplotlib", None)
+    rig, run = recorded(profile, tmp_path)
+    result = analyze_leakage_run(run, tmp_path / "out")
+    assert result["valid"] and result["complete"] and result["plot_written"] is False
+    assert not (tmp_path / "out" / PLOT_NAME).exists()
+    assert (tmp_path / "out" / SUMMARY_NAME).is_file()
