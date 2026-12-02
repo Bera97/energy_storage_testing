@@ -13,6 +13,9 @@ from experiments.constant_power import (
 )
 KINDS = ("current", "power")
 MAXIMUM_STEPS = 100000
+LEAD_STEADY_CURRENT_A = 1e-3
+LEAD_MAXIMUM_FRACTION = 0.005
+REGULAR_UPDATE_FRACTION = 0.9
 PARENT_FIELDS = tuple(PowerLimits.__dataclass_fields__)
 @dataclass(frozen=True)
 class ProfileLimits(PowerLimits):
@@ -20,6 +23,8 @@ class ProfileLimits(PowerLimits):
     profile_kind: str
     profile_steps: tuple
     zero_current_tolerance_a: float
+    voltage_lead: bool = False
+    regular_updates: bool = False
     def __post_init__(self):
         for key in PARENT_FIELDS:
             value = _number(getattr(self, key), key, zero=key in (
@@ -37,6 +42,10 @@ class ProfileLimits(PowerLimits):
             raise ValueError("update_interval_s must not exceed the 1 s profile step resolution.")
         if self.profile_kind not in KINDS:
             raise ValueError("profile_kind must be current or power.")
+        if type(self.voltage_lead) is not bool:
+            raise ValueError("voltage_lead must be true or false.")
+        if type(self.regular_updates) is not bool:
+            raise ValueError("regular_updates must be true or false.")
         tolerance = _number(self.zero_current_tolerance_a, "zero_current_tolerance_a")
         if tolerance > self.maximum_current_a:
             raise ValueError("zero_current_tolerance_a must not exceed the current ceiling.")
@@ -91,6 +100,7 @@ class ProfileController(ConstantPowerController):
         self.requested_value = None
         self.pending_target = None
         self.target_in_force = None
+        self.previous_sample = None
     def _sample(self, sample, now, *, starting=False):
         if not isinstance(sample, PowerSample):
             raise ValueError("Expected a PowerSample.")
@@ -138,6 +148,23 @@ class ProfileController(ConstantPowerController):
             measured = -sample.current_a
             tolerance = max(limits.zero_current_tolerance_a, limits.relative_tolerance * target)
         return abs(measured - target) > tolerance
+    def _lead_voltage(self, sample, now, value):
+        previous, self.previous_sample = self.previous_sample, sample
+        limits = self.limits
+        if (not limits.voltage_lead or previous is None or value <= 0
+                or value != self.requested_value):
+            return sample.voltage_v
+        floor = -limits.zero_current_tolerance_a
+        if (sample.current_a > floor or previous.current_a > floor
+                or abs(sample.current_a - previous.current_a) > LEAD_STEADY_CURRENT_A):
+            return sample.voltage_v
+        gap = sample.acquired_at_s - previous.acquired_at_s
+        if not 0 < gap <= 2 * limits.update_interval_s:
+            return sample.voltage_v
+        lead = (now - sample.acquired_at_s) + 0.5 * limits.update_interval_s
+        change = (sample.voltage_v - previous.voltage_v) / gap * lead
+        bound = LEAD_MAXIMUM_FRACTION * sample.voltage_v
+        return sample.voltage_v + max(-bound, min(bound, change))
     def _decide(self, sample, now, *, starting=False):
         limits = self.limits
         if self.profile_started_s is None:
@@ -149,7 +176,8 @@ class ProfileController(ConstantPowerController):
             return self._profile_decision("stop", sample, now, step, elapsed, value,
                                           reason="voltage_min")
         if limits.profile_kind == "power":
-            command = 0.0 if value == 0 else -value / sample.voltage_v
+            predicted = self._lead_voltage(sample, now, value)
+            command = 0.0 if value == 0 else -value / predicted
         else:
             command = 0.0 - value
         if not math.isfinite(command) or abs(command) > limits.maximum_current_a:
@@ -164,7 +192,8 @@ class ProfileController(ConstantPowerController):
             else:
                 self.bad_tracking_since_s = None
         changed = self.requested_value is None or value != self.requested_value
-        due = self.last_request_s is None or now - self.last_request_s >= limits.update_interval_s
+        spacing = limits.update_interval_s * (REGULAR_UPDATE_FRACTION if limits.regular_updates else 1.0)
+        due = self.last_request_s is None or now - self.last_request_s >= spacing
         if changed or (limits.profile_kind == "power" and value > 0 and due):
             self.pending_current_a = command
             self.pending_target = value

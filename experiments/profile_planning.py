@@ -39,12 +39,21 @@ def _sections(document):
         parsed.append((duration, _number(step["value"], f"profile.steps[{index}].value", allow_zero=True)))
     if not any(value > 0 for _, value in parsed):
         raise ValueError("The profile must contain at least one discharging step.")
-    control = _mapping(document["profile_control"], "profile_control", required=PROFILE_CONTROL_FIELDS)
+    control = _mapping(document["profile_control"], "profile_control",
+                       required=PROFILE_CONTROL_FIELDS, optional=("voltage_lead", "regular_updates"))
+    lead = control.get("voltage_lead", False)
+    if type(lead) is not bool:
+        raise ValueError("profile_control.voltage_lead must be true or false.")
+    regular = control.get("regular_updates", False)
+    if type(regular) is not bool:
+        raise ValueError("profile_control.regular_updates must be true or false.")
     control = {
         key: _number(control[key], f"profile_control.{key}",
                      allow_zero=key in ("absolute_tolerance_w", "startup_grace_s"))
         for key in PROFILE_CONTROL_FIELDS
     }
+    control["voltage_lead"] = lead
+    control["regular_updates"] = regular
     return profile["kind"], tuple(parsed), control
 def _stand_in(document, control):
     stand_in = deepcopy(document)
@@ -59,7 +68,9 @@ def _limits(base, kind, steps, control):
     peak = max(value for _, value in steps)
     values["power_w"] = peak if kind == "power" else peak * values["maximum_voltage_v"]
     return ProfileLimits(**values, profile_kind=kind, profile_steps=steps,
-                         zero_current_tolerance_a=control["zero_current_tolerance_a"])
+                         zero_current_tolerance_a=control["zero_current_tolerance_a"],
+                         voltage_lead=control["voltage_lead"],
+                         regular_updates=control["regular_updates"])
 def validate_profile_discharge_test(document):
     from experiments.power_planning import validate_constant_power_sweep
     kind, steps, control = _sections(document)
