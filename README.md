@@ -229,7 +229,8 @@ python -m smu --config .\configs\esr_rest_7_8_ch1.yaml --preview
 python -m smu --config .\configs\esr_rest_7_8_ch1.yaml --execute --analyze
 python -m smu --config .\configs\esr_rest_7_8_ch1.yaml --analyze RUN_NAME
 ```
-Bundled profiles (specimen `7&8`, channel 1):
+Bundled profiles (specimen `7&8`, channel 1; the rest and interruption profiles also exist for
+specimen `5&6` on channel 2 as `*_5_6_ch2.yaml`):
 - `esr_rest_7_8_ch1.yaml`: 50 us sampling, steps from rest, reference times 0.25 ms to 100 ms.
 - `esr_interrupt_discharge_7_8_ch1.yaml`: six interruptions while discharging at 0.2 A; the voltage walks down about 0.06 V per burst.
 - `esr_interrupt_charge_7_8_ch1.yaml`: five interruptions while charging at 0.2 A.
@@ -261,10 +262,60 @@ Two channels: pass one profile for channel 1 and one for channel 2, for example 
 specimen IDs. The channels run one after the other, channel 1 first, in one shared instrument session. The run
 folder holds `channel_1/`, `channel_2/` and `esr_dual.json`; a failure on channel 1 means channel 2 is not
 started, and analysis exports one folder per channel. The two-channel mode ran on hardware on 2026-12-03 (rest profile, 7&8 on channel 1 and 5&6 on
-channel 2, 8 of 8 bursts each, shutdown verified, analysis valid); the 10 mOhm resistor check is still
-open. The method is not hardware-qualified. Hardware evidence
+channel 2, 8 of 8 bursts each, shutdown verified, analysis valid). The method is not hardware-qualified. Hardware evidence
 recorded on 2026-12-03: `20261203_155437_esr_rest_7_8_ch1`, specimen `7&8`, channel 1. All 8 bursts completed
 with verified shutdown and reproduced the earlier standalone probe within about 1%.
+Two-channel evidence, 2026-12-03: `20261203_164027_esr_rest_7_8_ch1` ran 7&8 on channel 1 and 5&6 on channel 2 in one
+session, 8 of 8 bursts each, shutdown verified, analysis valid. Fitted step results (down/up, mOhm) at 1 ms, 10 ms and
+100 ms: 7&8 135.58/135.88, 172.95/173.70, 185.25/186.04; 5&6 133.39/133.35, 176.25/176.41, 190.00/190.17.
+Between three 7&8 rest runs 20 to 25 minutes apart the fitted ESR moved by 0.3 to 0.7%, first down and then up, so
+treat differences below about 1% as within run-to-run scatter; temperature is not recorded and the cause is
+unconfirmed. On channel 1 the up step reads 0.2 to 0.4% above the down step in the two latest runs; channel 2 shows
+no such offset, and the cause is not established.
+## Leakage-current test
+`experiment.type: leakage_current_test` holds one channel at a constant voltage (`charge.target_voltage_v`)
+with the charge current as compliance and logs the supply current for at most 72 h. The cell is not cycled:
+`experiment.cycles` must be 1. Leakage includes the initial charge-up transient, so interpret late-time current only.
+```powershell
+python -m smu --config .\configs\leakage_current_test_10min_ch1.yaml --preview
+python -m smu --config .\configs\leakage_current_test_10min_ch1.yaml --execute --analyze
+python -m smu --config .\configs\leakage_current_test_10min_ch1.yaml --analyze RUN_NAME
+```
+Two profiles (channel 1 and channel 2) run both channels of one instrument in one invocation; the run folder then
+holds `channel_1/` and `channel_2/`. Required `leakage:` fields are `maximum_duration_s` (at most 259200) and
+`schedule`, a list of 1 to 20 segments with `until_s` and `interval_s`. Segment ends increase, the last must equal
+`maximum_duration_s`, each interval is at least `acquisition.interval_s`, and the whole schedule may hold at most
+1,000,000 records. Optional fields:
+- `early_stop`: `enabled` and, when enabled, `minimum_duration_s`, `window_s`, `relative_change`,
+  `check_interval_s` and `consecutive_checks`. The minimum duration must be at least twice the window and below
+  the maximum duration.
+- `report_times_s`: default 1 h, 10 h, 24 h, 48 h and 72 h, up to the duration.
+- `final_window_s`: default 1800.
+- `maximum_consecutive_read_failures`: default 2, at most 10.
+- `range_control`: `step_down` supports compliance currents up to 1 A.
+A run folder holds `leakage_samples.csv` and `leakage_metadata.json`. Bundled profiles:
+`leakage_current_bench_check_ch1.yaml`, `leakage_current_test_10min_ch1.yaml`, `leakage_current_test_10min_ch2.yaml`,
+`leakage_current_test_15min_ch1.yaml`, `leakage_current_trial_7_8_ch1.yaml` and `leakage_current_trial_ch2.yaml`.
+Hold voltage and compliance are operator-supplied, not verified safe limits. Physical qualification is not established.
+## Profile discharge test
+`experiment.type: profile_discharge_test` discharges with a stepped current or power profile instead of one
+constant value. The sequence is an initial constant-current discharge, then `experiment.cycles` repetitions of
+charge, rest, profile discharge and rest. The profile repeats until the discharge cutoff voltage or
+`discharge.maximum_duration_s` ends it. It uses the same command path as the constant-power sweeps.
+```powershell
+python -m smu --config .\configs\profile_current_trial_7_8_ch1.yaml --preview
+python -m smu --config .\configs\profile_current_trial_7_8_ch1.yaml --execute --analyze
+python -m smu --config .\configs\profile_current_trial_7_8_ch1.yaml --analyze RUN_NAME
+```
+`profile.kind` is `current` (A) or `power` (W). `profile.steps` is a nonempty list of `duration_s` (whole seconds,
+at least 1) and `value`; positive values discharge, zero is allowed, and at least one step must discharge. Steps are
+evaluated once per update interval, which is at most 1 s. `profile_control` requires `maximum_current_a`,
+`update_interval_s`, `maximum_feedback_age_s`, `relative_tolerance`, `absolute_tolerance_w`, `startup_grace_s`,
+`maximum_tracking_error_s` and `zero_current_tolerance_a`; the optional booleans `voltage_lead`, `regular_updates`
+and `edge_compensation` default to false. Bundled profiles: `profile_current_trial_7_8_ch1.yaml`,
+`profile_current_trial_5_6_ch2.yaml`, `profile_power_trial_7_8_ch1.yaml`, `profile_power_trial_5_6_ch2.yaml`,
+`profile_power_edge_7_8_ch1.yaml`, `profile_power_edge_5_6_ch2.yaml`, `profile_power_lead_7_8_ch1.yaml` and
+`profile_power_regular_7_8_ch1.yaml`. Results are not hardware-qualified; host feedback control and timing are unqualified.
 ## Developer commands
 ```powershell
 python -m pyflakes smu.py drivers acquisition experiments recording analysis checks tests
@@ -333,11 +384,13 @@ independent proof that every underlying resource closed.
 | `tests/` | Offline regression tests |
 ## Extension points and deferred experiments
 Implemented experiment types include preconditioning, charging-current sweeps,
-CV-hold duration sweeps, termination-current-factor sweeps, and constant-current
-discharge sweeps. See their configuration and execution sections.
+CV-hold duration sweeps, termination-current-factor sweeps, constant-current
+discharge sweeps, constant-power discharge sweeps, profile discharge tests
+(`profile_discharge_test`, with bundled current and power profiles),
+leakage-current tests and ESR current-step tests. See their configuration and
+execution sections.
 The scalar cycle remains CC-CV charge, rest, constant-current discharge, rest.
-Deferred work includes selectable current/power consumption profiles with
-repeat-until-cutoff behavior and dedicated leakage tests. Changing YAML names alone does not implement these procedures.
+Changing YAML names alone does not implement a different procedure; each experiment type needs its own planner, controller and analysis.
 Keep responsibilities separate:
 - Planning selects conditions and constructs phase sequences.
 - Controllers determine phase setpoints and successful termination.
@@ -375,7 +428,7 @@ current. Inspect every condition's resolved settings and acquisition budget.
 All conditions must validate before a plan is returned. Preview creates
 no recording directories and does not authorize execution or establish a
 comparable starting state. Sweep execution and combined analysis are
-explicitly rejected in this increment. Normal preconditioning is unchanged.
+implemented; see the execution sections below. Normal preconditioning is unchanged.
 ### Initial discharge for charging-current sweeps
 `sweep.initial_discharge: true` is required. The plan begins with one
 discharge using the configured discharge current, voltage cutoff, and
@@ -389,11 +442,11 @@ pretending it is a complete preconditioning cycle. Total phase count
 includes these two additional phases.
 Execution must stop if initial discharge or its rest fails. Planning
 does not establish physical readiness or guarantee identical specimen
-state across conditions. Sweep execution is available through explicit `--execute`. Combined sweep
-analysis remains unsupported; preview itself never connects to hardware.
+state across conditions. Sweep execution is available through explicit `--execute`, and `--analyze`
+exports a combined sweep analysis; preview itself never connects to hardware.
 ### Sequential charging-current sweep execution
-Current support: preview and explicit hardware execution. Combined sweep
-analysis, automatic retry, and resume are not implemented.
+Current support: preview, explicit hardware execution and combined sweep
+analysis. Automatic retry and resume are not implemented.
 Preview:
 ```powershell
 python -m smu --config configs/charge_current_sweep.example.yaml --preview
@@ -420,8 +473,10 @@ The authoritative sweep result is the state in sweep.json. A running
 manifest is not completion evidence, including after process termination.
 Atomic metadata replacement does not guarantee power-loss durability.
 Recorded shutdown evidence is not independent proof of electrical isolation.
-`--execute --analyze` and sweep `--analyze RUN_NAME` are rejected before
-hardware execution. Individual condition folders remain ordinary
+`--execute --analyze` and sweep `--analyze RUN_NAME` validate the completed
+sweep and export `summary.csv`, `cycle_comparison.csv` and a grouped summary
+table (`current_summary.csv` for charging-current sweeps) into
+`output.analysis_directory`; a sweep that did not complete is refused. Individual condition folders remain ordinary
 preconditioning recordings; the initial discharge requires explicit
 preparation-scope validation. Do not modify recordings during validation.
 ### Combined charging-current sweep analysis ? current support
@@ -650,6 +705,10 @@ physical trials. Existing failed runs are never automatically resumed.
 
 
 ## Experimental constant-power planning and controller
+
+Historical note: this section and the internal-increment sections below were written when constant-power
+sweeps were preview-only. The final section, "Constant-power discharge sweeps (experimental)", supersedes their
+statements that public CP execution and analysis are disabled.
 
 This increment adds `experiment.type: constant_power_discharge_sweep` for
 PREVIEW ONLY. Both `--execute` and `--analyze` are explicitly rejected for
@@ -1205,8 +1264,11 @@ python -m smu --config PROFILE.yaml --preview
 python -m smu --config PROFILE.yaml --execute --analyze
 python -m smu --config PROFILE.yaml --analyze RUN_NAME
 ```
-- `--execute` supports one channel. Dual-channel constant power remains planning
-  and offline analysis only.
+- `--execute` supports one channel (`experiments/power_execution.py`) and two channels in one shared session
+  (`experiments/power_dual_execution.py`); run `--analyze` afterwards to replay and validate the recording.
+  Both are supervised and experimental. Two-channel constant power has been run on hardware (operator-reported:
+  completed, outputs off, analysis valid; the run folder is not recorded here), and results still carry
+  `physical_qualification: false`.
 - The zero-current probe ceiling is `rest.maximum_abs_current_a`.
 - The sequence is an initial constant-current discharge, then a charge, rest,
   constant-power discharge and rest for each power. Each stage owns one session.
