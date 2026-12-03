@@ -61,6 +61,21 @@ def positive(value, name):
     return float(value)
 
 
+def predicted_shifts(sequence, hold_s, repeats, recover_s, edge_s, pulse_s, hold_c, cycle_c):
+    """Cumulative terminal-voltage shift at the end of each bias group.
+    hold_c: effective capacitance for the first bias hold; cycle_c: net capacitance per burst
+    cycle (includes relaxation during the step). Both are well below the nominal value near
+    3.0-3.5 V (measured about 35-45 F and 70 F on the 80 F pair)."""
+    shift = 0.0
+    out = []
+    for item in sequence:
+        i0 = item["bias_a"]
+        shift += i0 * hold_s / hold_c
+        for _ in range(repeats):
+            for target in item["targets_a"]:
+                shift += (i0 * (recover_s + edge_s) + target * pulse_s) / cycle_c
+        out.append(shift)
+    return out
 def build_plan(document, args):
     """Validate everything offline and return the plan dictionary."""
     try:
@@ -78,6 +93,8 @@ def build_plan(document, args):
         raise ValueError("instrument.channel must be 1 or 2.")
 
     capacitance = positive(capacitance, "dut.nominal_capacitance_f")
+    hold_c = min(capacitance, positive(getattr(args, "drift_hold_c_f", None) or capacitance, "--drift-hold-c-f"))
+    cycle_c = min(capacitance, positive(getattr(args, "drift_cycle_c_f", None) or capacitance, "--drift-cycle-c-f"))
     ts = positive(args.sample_us, "--sample-us") * 1e-6
     if ts < 20e-6 - 1e-12:
         raise ValueError("--sample-us must be at least 20 (B2902B timer limit).")
@@ -143,12 +160,8 @@ def build_plan(document, args):
         sequence.append({"bias_a": bias, "targets_a": targets})
 
     burst_s = total * ts
-    drift_v = 0.0
-    excursion = []
-    for item in sequence:
-        duration = hold_s + len(item["targets_a"]) * repeats * (recover_s + burst_s)
-        drift_v += item["bias_a"] * duration / capacitance
-        excursion.append(drift_v)
+    excursion = predicted_shifts(sequence, hold_s, repeats, recover_s, (n_pre + n_post) * ts,
+                                 n_pulse * ts, hold_c, cycle_c)
 
     return {
         "esr_probe_schema_version": SCHEMA,
@@ -157,6 +170,7 @@ def build_plan(document, args):
         "expected_serial": execution["expected_serial"],
         "four_wire": bool(instrument.get("four_wire", True)),
         "capacitance_f": capacitance,
+        "drift_hold_c_f": hold_c, "drift_cycle_c_f": cycle_c,
         "sample_interval_s": ts,
         "aperture_s": ts * fraction,
         "n_pre": n_pre, "n_pulse": n_pulse, "n_post": n_post, "points": total,
@@ -527,9 +541,14 @@ def run_execute(document, plan, smu_factory, root=None, sleep=time.sleep, clock=
             raise RuntimeError(f"Starting voltage {v_rest:.4f} V is outside {low:.3f}..{high:.3f} V.")
         if abs(i_rest) > 0.002:
             raise RuntimeError(f"Zero-current check read {i_rest:.4g} A.")
+        meta["start_voltage_v"] = v_rest
         v_pred_extremes = [v_rest + shift for shift in plan["predicted_cumulative_voltage_shift_v"]]
         if min(v_pred_extremes) < low or max(v_pred_extremes) > high:
-            raise RuntimeError("Predicted voltage drift would leave the safe window; reduce --hold-s or biases.")
+            raise RuntimeError(
+                "Predicted voltage drift would leave the safe window "
+                f"({min(v_pred_extremes):.3f}..{max(v_pred_extremes):.3f} V predicted from a start of {v_rest:.3f} V; "
+                f"window {low:.3f}..{high:.3f} V). Reduce --hold-s, --repeats or the biases, "
+                "put the bias that moves away from the nearest limit first, or let the cell rest.")
         meta["start_voltage_v"] = v_rest
         burst_id = 0
         for item in plan["sequence"]:
@@ -947,6 +966,11 @@ def selftest():
         want = 0.010 + 0.005 * (1 - math.exp(-0.5))
         stops = [r for r in fit_out["rows"] if r["kind"] == "interrupt"]
         assert stops and all(abs(r["r"][0.01] - want) < 0.001 for r in stops), "Recovery fit differs from the model."
+        walk = predicted_shifts([{"bias_a": -0.2, "targets_a": [0.0]}], 20.0, 6, 20.0, 2.0, 12.0, 40.0, 70.0)
+        assert abs(walk[0] - (-0.2 * 20.0 / 40.0 - 6 * 0.2 * 22.0 / 70.0)) < 1e-12, "Drift prediction changed."
+        pair = predicted_shifts([{"bias_a": 0.2, "targets_a": [0.0]}, {"bias_a": -0.2, "targets_a": [0.0]}],
+                                20.0, 2, 20.0, 2.0, 12.0, 40.0, 70.0)
+        assert pair[0] > 0.2 and abs(pair[1]) < 1e-12, "Paired biases should return to the start."
     print("selftest OK: extraction within 0.6 mOhm of the model; execute/analyze flow passed.")
     return 0
 
@@ -995,6 +1019,10 @@ def build_parser():
                    help="With --analyze: also write esr_fit.csv (recovery or ramp-corrected resistance).")
     p.add_argument("--fit-ref-s", default="0.01,0.1,1,2,5,8",
                    help="Reference times in seconds for --fit.")
+    p.add_argument("--drift-hold-c-f", type=float, default=40.0,
+                   help="Effective capacitance (F) used to predict voltage drift during the bias hold.")
+    p.add_argument("--drift-cycle-c-f", type=float, default=70.0,
+                   help="Net capacitance (F) used to predict drift per burst cycle (includes relaxation).")
     return p
 
 
