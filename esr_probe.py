@@ -634,6 +634,123 @@ def write_summary(path, rows, ref_ms):
 # Offline analysis
 # ----------------------------------------------------------------------------
 
+def fit_times(args):
+    if not args.fit:
+        return None
+    values = parse_float_list(args.fit_ref_s, "--fit-ref-s")
+    if any(value <= 0 for value in values):
+        raise ValueError("--fit-ref-s values must be positive.")
+    return values
+def fit_burst(times, volts, amps, n_pre, n_pulse, ref_s):
+    """Resistance at fixed times after a current step, without the extrapolated-ramp artefact.
+    Interruption (plateau near 0 A): (V(t0+ref) - V_before) / dI, the vendor-style recovery value.
+    Step with current still flowing: ramp-corrected, using a capacitance fitted from the late slope."""
+    end = n_pre + n_pulse
+    if not (len(times) == len(volts) == len(amps)) or len(times) < end or n_pre < 20 or n_pulse < 20:
+        raise ValueError("Burst arrays are inconsistent.")
+    t = [x - times[0] for x in times]
+    ts = (t[-1] - t[0]) / (len(t) - 1)
+    lo, hi = max(0, n_pre - 600), n_pre - 5
+    if hi - lo < 8:
+        raise ValueError("Pre-step window too short.")
+    slope, intercept = linear_fit(t[lo:hi], volts[lo:hi])
+    i_pre = sum(amps[lo:hi]) / (hi - lo)
+    pl_lo, pl_hi = n_pre + int(0.6 * n_pulse), end - 2
+    i_plateau = sum(amps[pl_lo:pl_hi]) / (pl_hi - pl_lo)
+    d = i_plateau - i_pre
+    if abs(d) < 1e-6:
+        raise ValueError("No current step found.")
+    half = i_pre + 0.5 * d
+    sign = 1.0 if d > 0 else -1.0
+    t0 = None
+    for k in range(max(1, n_pre - 3), end):
+        if (amps[k] - half) * sign >= 0:
+            a0, a1 = amps[k - 1], amps[k]
+            frac = 0.0 if a1 == a0 else (half - a0) / (a1 - a0)
+            t0 = t[k - 1] + min(max(frac, 0.0), 1.0) * (t[k] - t[k - 1])
+            break
+    if t0 is None:
+        raise ValueError("Current step edge not found.")
+    v_before = intercept + slope * t0
+    interrupt = abs(i_plateau) <= 0.05 * abs(d)
+    cap = None
+    if not interrupt:
+        late = [k for k in range(n_pre, end - 2) if t[k] >= t0 + 0.5 * (t[end - 3] - t0)]
+        if len(late) >= 8:
+            late_slope, _ = linear_fit([t[k] - t0 for k in late], [volts[k] for k in late])
+            extra = late_slope - slope
+            if extra != 0 and d / extra > 0:
+                cap = d / extra
+    result = {}
+    for ref in ref_s:
+        idx = [k for k in range(n_pre, end - 2) if abs(t[k] - t0 - ref) <= max(0.5 * ts, 0.05 * ref)]
+        if not idx:
+            result[ref] = None
+            continue
+        tm = sum(t[k] for k in idx) / len(idx) - t0
+        vm = sum(volts[k] for k in idx) / len(idx)
+        if interrupt:
+            result[ref] = (vm - v_before) / d
+        elif cap is not None:
+            result[ref] = (vm - (intercept + slope * (t0 + tm))) / d - tm / cap
+        else:
+            result[ref] = None
+    return {"kind": "interrupt" if interrupt else "step", "delta_i_a": d, "t0_s": t0,
+            "v_before_v": v_before, "capacitance_f": cap, "r": result}
+def fit_run(run_dir, destination, ref_s):
+    run_dir = Path(run_dir)
+    bursts = {}
+    with open(run_dir / "esr_bursts.csv", newline="", encoding="utf-8") as stream:
+        for rec in csv.DictReader(stream):
+            bursts.setdefault(int(rec["burst_id"]), []).append(rec)
+    meta = json.loads((run_dir / "esr_metadata.json").read_text(encoding="utf-8"))
+    n_pre, n_pulse = meta["plan"]["n_pre"], meta["plan"]["n_pulse"]
+    rows = []
+    for burst_id, recs in sorted(bursts.items()):
+        first = recs[0]
+        row = {"burst_id": burst_id, "bias_a": float(first["bias_a"]), "target_a": float(first["target_a"]),
+               "kind": "", "delta_i_a": None, "v_before_v": None, "capacitance_f": None, "r": {}, "flags": ""}
+        try:
+            res = fit_burst([float(r["time_s"]) for r in recs], [float(r["voltage_v"]) for r in recs],
+                            [float(r["current_a"]) for r in recs], n_pre, n_pulse, ref_s)
+            row.update(kind=res["kind"], delta_i_a=res["delta_i_a"], v_before_v=res["v_before_v"],
+                       capacitance_f=res["capacitance_f"], r=res["r"])
+            if any(value is None for value in res["r"].values()):
+                row["flags"] = "some_references_unavailable"
+        except ValueError as error:
+            row["flags"] = "fit_failed:" + str(error)
+        rows.append(row)
+    destination = Path(destination)
+    destination.mkdir(parents=True, exist_ok=True)
+    names = [f"r_{ref * 1e3:g}ms_ohm" for ref in ref_s]
+    with open(destination / "esr_fit.csv", "w", newline="", encoding="utf-8") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["burst_id", "bias_a", "target_a", "kind", "delta_i_a", "v_before_v", "capacitance_f"] + names + ["flags"])
+        for row in rows:
+            writer.writerow([row["burst_id"], row["bias_a"], row["target_a"], row["kind"],
+                             "" if row["delta_i_a"] is None else row["delta_i_a"],
+                             "" if row["v_before_v"] is None else row["v_before_v"],
+                             "" if row["capacitance_f"] is None else row["capacitance_f"]]
+                            + ["" if row["r"].get(ref) is None else row["r"][ref] for ref in ref_s] + [row["flags"]])
+    groups = {}
+    for row in rows:
+        if row["kind"]:
+            key = (row["bias_a"], row["kind"], "up" if row["delta_i_a"] > 0 else "down")
+            groups.setdefault(key, []).append(row)
+    print("interrupt = recovery-referenced, vendor-style; step = ramp-corrected with fitted C (a lower bound).")
+    print(f"{'bias A':>8} {'kind':>9} {'dir':>5} {'n':>3} " + " ".join(f"R@{ref * 1e3:g}ms mOhm".rjust(16) for ref in ref_s))
+    for key in sorted(groups):
+        cells = []
+        for ref in ref_s:
+            values = [r["r"][ref] for r in groups[key] if r["r"].get(ref) is not None]
+            if not values:
+                cells.append("n/a".rjust(16))
+            else:
+                spread = statistics.pstdev(values) if len(values) > 1 else 0.0
+                cells.append(f"{statistics.median(values) * 1e3:.2f}+-{spread * 1e3:.2f}".rjust(16))
+        print(f"{key[0]:+8.3f} {key[1]:>9} {key[2]:>5} {len(groups[key]):>3} " + " ".join(cells))
+    return {"bursts": len(rows), "fitted": sum(1 for r in rows if r["kind"]), "rows": rows,
+            "destination": str(destination)}
 def aggregate(rows, ref_ms):
     groups = {}
     for row in rows:
@@ -825,6 +942,11 @@ def selftest():
         assert (directory / "COMPLETE").is_file()
         out = analyze_run(directory, Path(tmp) / "analysis")
         assert out["valid"] and out["bursts"] == plan["bursts_total"]
+        fit_out = fit_run(directory, Path(tmp) / "analysis", [0.001, 0.01])
+        assert fit_out["bursts"] == plan["bursts_total"] and fit_out["fitted"] == plan["bursts_total"]
+        want = 0.010 + 0.005 * (1 - math.exp(-0.5))
+        stops = [r for r in fit_out["rows"] if r["kind"] == "interrupt"]
+        assert stops and all(abs(r["r"][0.01] - want) < 0.001 for r in stops), "Recovery fit differs from the model."
     print("selftest OK: extraction within 0.6 mOhm of the model; execute/analyze flow passed.")
     return 0
 
@@ -869,6 +991,10 @@ def build_parser():
     p.add_argument("--margin-v", type=float, default=0.10, help="Margin inside the voltage ratings.")
     p.add_argument("--window-v", default=None,
                    help="LOW,HIGH override of the safe voltage window (bench resistor checks only).")
+    p.add_argument("--fit", action="store_true",
+                   help="With --analyze: also write esr_fit.csv (recovery or ramp-corrected resistance).")
+    p.add_argument("--fit-ref-s", default="0.01,0.1,1,2,5,8",
+                   help="Reference times in seconds for --fit.")
     return p
 
 
@@ -882,14 +1008,17 @@ def default_factory(resource):
     return KeysightB2902B(resource)
 
 
-def analyze_by_name(document, plan, run_name, ref_ms=None):
+def analyze_by_name(document, plan, run_name, ref_ms=None, fit_s=None):
     root = Path(plan["run_root"]) / run_name
     if not root.is_dir():
         raise ValueError(f"No ESR run named {run_name!r} inside {Path(plan['run_root']).resolve()}.")
     base = plan["analysis_directory"]
     if base is None:
         raise ValueError("Set output.analysis_directory in the profile to use --analyze.")
-    return analyze_run(root, Path(base) / run_name, ref_ms)
+    result = analyze_run(root, Path(base) / run_name, ref_ms)
+    if fit_s is not None:
+        fit_run(root, Path(base) / run_name, fit_s)
+    return result
 
 
 def main(argv=None):
@@ -905,6 +1034,8 @@ def main(argv=None):
         parser.error("--execute --analyze does not take a run name.")
     if args.analyze == "" and not args.execute:
         parser.error("--analyze without --execute requires RUN_NAME.")
+    if args.fit and args.analyze is None:
+        parser.error("--fit requires --analyze (with --execute or RUN_NAME).")
     try:
         document = load_document(args.config)
         plan = build_plan(document, args)
@@ -912,10 +1043,10 @@ def main(argv=None):
             directory = run_execute(document, plan, default_factory)
             print(f"ESR run recorded: {directory}")
             if args.analyze is not None:
-                analyze_by_name(document, plan, directory.name)
+                analyze_by_name(document, plan, directory.name, fit_s=fit_times(args))
             return 0
         if args.analyze is not None:
-            analyze_by_name(document, plan, args.analyze)
+            analyze_by_name(document, plan, args.analyze, fit_s=fit_times(args))
             return 0
         print(json.dumps(plan, indent=2, allow_nan=False))
         return 0
