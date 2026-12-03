@@ -260,8 +260,9 @@ Two channels: pass one profile for channel 1 and one for channel 2, for example 
 `esr_rest_5_6_ch2.yaml`. They need the same VISA resource, expected serial and output folders and different
 specimen IDs. The channels run one after the other, channel 1 first, in one shared instrument session. The run
 folder holds `channel_1/`, `channel_2/` and `esr_dual.json`; a failure on channel 1 means channel 2 is not
-started, and analysis exports one folder per channel. The two-channel mode has only been exercised on the
-simulator so far. The method is not hardware-qualified. Hardware evidence
+started, and analysis exports one folder per channel. The two-channel mode ran on hardware on 2026-12-03 (rest profile, 7&8 on channel 1 and 5&6 on
+channel 2, 8 of 8 bursts each, shutdown verified, analysis valid); the 10 mOhm resistor check is still
+open. The method is not hardware-qualified. Hardware evidence
 recorded on 2026-12-03: `20261203_155437_esr_rest_7_8_ch1`, specimen `7&8`, channel 1. All 8 bursts completed
 with verified shutdown and reproduced the earlier standalone probe within about 1%.
 ## Developer commands
