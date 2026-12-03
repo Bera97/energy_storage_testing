@@ -3,7 +3,6 @@
 No instrument communication or shutdown commands.
 
 Create before enabling output.
-Pass run.writer to StreamingMonitoredAcquisition.
 
 finish(result):
     Close CSV, save returned-result metadata, create COMPLETE.

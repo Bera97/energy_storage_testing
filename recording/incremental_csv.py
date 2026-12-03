@@ -16,8 +16,20 @@ Flushing does not guarantee power-loss durability.
 import csv
 from pathlib import Path
 
-from recording.run_data import CSV_FIELDS
 from acquisition.spot_acquisition import SMUReading
+
+
+CSV_FIELDS = (
+    "record_index",
+    "channel",
+    "instrument_timestamp_s",
+    "voltage_v",
+    "current_a",
+    "signed_power_w",
+    "status",
+    "in_compliance",
+    "has_fault",
+)
 
 
 class IncrementalCSVWriter:

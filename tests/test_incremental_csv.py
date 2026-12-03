@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from recording.incremental_csv import IncrementalCSVWriter
-from recording.run_data import CSV_FIELDS
+from recording.incremental_csv import CSV_FIELDS
 from acquisition.spot_acquisition import SMUReading
 
 
