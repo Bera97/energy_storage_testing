@@ -536,8 +536,8 @@ def run_execute(document, plan, smu_factory, root=None, sleep=time.sleep, clock=
             i0 = item["bias_a"]
             inst.set_level(i0)
             monitor_hold(inst, plan, i0, plan["hold_s"], monitor, monitor_f, "hold", sleep, clock)
-            for target in item["targets_a"]:
-                for repeat in range(1, plan["repeats"] + 1):
+            for repeat in range(1, plan["repeats"] + 1):
+                for target in item["targets_a"]:
                     burst_id += 1
                     levels, records = inst.run_burst(plan, i0, target)
                     for k, (rec, cmd) in enumerate(zip(records, levels)):
