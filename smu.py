@@ -341,7 +341,17 @@ def _unified_main(arguments):
             if len(documents) != 1:
                 raise ValueError("Pass exactly one ESR profile; do not mix experiment types.")
             if parsed.execute:
-                raise ValueError("ESR execution is not wired into this command yet.")
+                run_name = _unified_run_name(documents[0])
+                status = import_module(
+                    "experiments.esr_execution"
+                ).run_configured_esr(documents[0], run_name)
+                if status != 0:
+                    if parsed.analyze is not None:
+                        print("Run did not complete; analysis skipped.", file=sys.stderr)
+                    return status
+                if parsed.analyze is not None:
+                    return _unified_esr_analyze(documents[0], run_name)
+                return 0
             if parsed.analyze is not None:
                 return _unified_esr_analyze(documents[0], parsed.analyze)
             print(json.dumps(
