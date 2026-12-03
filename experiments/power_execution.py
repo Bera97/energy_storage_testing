@@ -6,10 +6,11 @@ run_configured_power_sweep, which the public CLI calls for --execute.
 import json
 import math
 from pathlib import Path
-import re
-import sys
 import time
-_RUN_NAME = re.compile(r"[A-Za-z0-9_-]{1,80}")
+
+from experiments.run_support import check_run_destination, report_failure, require_run_name
+
+
 def open_owned_session(request, document, *, timeout_ms, visa_library):
     from experiments.run_live import _new_smu
     smu = None
@@ -44,15 +45,11 @@ def run_configured_power_sweep(document, run_name, *, timeout_ms=500,
                                sleep=time.sleep):
     """Run one recorded single-channel CP sweep. Returns a process status."""
     try:
-        if not isinstance(run_name, str) or _RUN_NAME.fullmatch(run_name) is None:
-            raise ValueError("Run name requires 1-80 ASCII letters, digits, underscores or hyphens.")
+        require_run_name(run_name)
         ceiling = probe_current_ceiling(document)
         root = Path(document["output"]["root_directory"]).absolute()
         destination = root / run_name
-        if any(p.is_symlink() for p in (root, *root.parents)) or ".." in root.parts:
-            raise ValueError("Recording root must not contain symlinks or parent traversal.")
-        if destination.exists():
-            raise ValueError("Run destination already exists; no retry, resume or overwrite.")
+        check_run_destination(destination)
         from experiments.power_sweep_backend import RecordedPowerSweepBackend
         from experiments.recorded_power_sweep import run_recorded_power_sweep
         def factory(request, configuration):
@@ -69,7 +66,4 @@ def run_configured_power_sweep(document, run_name, *, timeout_ms=500,
     except BaseException as error:
         if isinstance(error, SystemExit):
             raise
-        print(json.dumps({"state": "raised", "error_type": type(error).__name__,
-            "error_message": str(error), "notes": list(getattr(error, "__notes__", ())),
-            "directory": getattr(error, "power_sweep_directory", None)}, indent=2), file=sys.stderr)
-        return 130 if isinstance(error, KeyboardInterrupt) else 1
+        return report_failure(error, getattr(error, "power_sweep_directory", None))

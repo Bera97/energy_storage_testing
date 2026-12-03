@@ -9,16 +9,16 @@ import time
 from experiments.leakage_dual_runner import (
     enable_dual_dc_output, run_dual_leakage_test, validate_dual_documents,
 )
-from experiments.leakage_execution import DEFAULT_TIMEOUT_MS, _RUN_NAME, verify_identity
+from experiments.leakage_execution import DEFAULT_TIMEOUT_MS, verify_identity
 from experiments.leakage_ranging import apply_current_range, enable_auto_range
 from experiments.power_execution import open_owned_session
+from experiments.run_support import check_run_destination, report_failure, require_run_name
 def run_configured_dual_leakage(documents, run_name, *, timeout_ms=DEFAULT_TIMEOUT_MS,
                                 visa_library=None, clock=time.monotonic, sleep=time.sleep):
     """Run one recorded two-channel leakage hold. Returns a process status."""
     destination = None
     try:
-        if not isinstance(run_name, str) or _RUN_NAME.fullmatch(run_name) is None:
-            raise ValueError("Run name requires 1-80 ASCII letters, digits, underscores or hyphens.")
+        require_run_name(run_name)
         from experiments.settings import settings_for
         ordered, validated = validate_dual_documents(documents)
         bases = [item["preparation_config"] for item in validated]
@@ -32,10 +32,7 @@ def run_configured_dual_leakage(documents, run_name, *, timeout_ms=DEFAULT_TIMEO
             raise ValueError("Both profiles must specify the same expected serial.")
         root = Path(bases[0]["output"]["root_directory"]).absolute()
         destination = root / run_name
-        if any(p.is_symlink() for p in (root, *root.parents)) or ".." in root.parts:
-            raise ValueError("Recording root must not contain symlinks or parent traversal.")
-        if destination.exists():
-            raise ValueError("Run destination already exists; no retry, resume or overwrite.")
+        check_run_destination(destination)
         from acquisition.spot_acquisition import SpotAcquisition
         from experiments.charge_setup import configure_charge_source
         print(f"Dual leakage hold starting in {destination}. Ctrl+C stops the run; "
@@ -77,9 +74,4 @@ def run_configured_dual_leakage(documents, run_name, *, timeout_ms=DEFAULT_TIMEO
     except BaseException as error:
         if isinstance(error, SystemExit):
             raise
-        print(json.dumps({
-            "state": "raised", "error_type": type(error).__name__,
-            "error_message": str(error), "notes": list(getattr(error, "__notes__", ())),
-            "directory": None if destination is None else str(destination),
-        }, indent=2), file=sys.stderr)
-        return 130 if isinstance(error, KeyboardInterrupt) else 1
+        return report_failure(error, destination)

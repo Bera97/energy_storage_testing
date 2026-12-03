@@ -8,6 +8,7 @@ from pathlib import Path
 import sys
 import time
 from experiments import esr_execution
+from experiments.run_support import check_run_destination, report_failure, require_run_name
 MANIFEST = "esr_dual.json"
 MARKER = "ESR_DUAL_COMPLETE"
 class SharedSession:
@@ -32,18 +33,14 @@ def run_configured_dual_esr(documents, run_name, *, smu_factory=None, clock=time
     """Run one recorded two-channel ESR test. Returns a process status."""
     destination = None
     try:
-        if not isinstance(run_name, str) or esr_execution._RUN_NAME.fullmatch(run_name) is None:
-            raise ValueError("Run name requires 1-80 ASCII letters, digits, underscores or hyphens.")
+        require_run_name(run_name)
         from experiments.esr_planning import build_dual_esr_plan, validate_dual_esr
         from experiments.esr_runner import run_execute
         ordered = validate_dual_esr(documents)
         plans = build_dual_esr_plan(ordered)["channels"]
         root = Path(plans[0]["run_root"]).absolute()
         destination = root / run_name
-        if any(p.is_symlink() for p in (root, *root.parents)) or ".." in root.parts:
-            raise ValueError("Recording root must not contain symlinks or parent traversal.")
-        if destination.exists():
-            raise ValueError("Run destination already exists; no retry, resume or overwrite.")
+        check_run_destination(destination)
         print(f"Dual ESR run starting in {destination}. Ctrl+C stops the run; "
               "outputs of both channels are shut down on every exit.", file=sys.stderr)
         destination.mkdir(parents=True, exist_ok=False)
@@ -106,9 +103,4 @@ def run_configured_dual_esr(documents, run_name, *, smu_factory=None, clock=time
     except BaseException as error:
         if isinstance(error, SystemExit):
             raise
-        print(json.dumps({
-            "state": "raised", "error_type": type(error).__name__,
-            "error_message": str(error), "notes": list(getattr(error, "__notes__", ())),
-            "directory": None if destination is None else str(destination),
-        }, indent=2), file=sys.stderr)
-        return 130 if isinstance(error, KeyboardInterrupt) else 1
+        return report_failure(error, destination)

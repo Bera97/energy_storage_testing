@@ -6,15 +6,14 @@ run_configured_leakage, which the public CLI calls for --execute.
 """
 import json
 from pathlib import Path
-import re
 import sys
 import time
 
 from experiments.leakage_ranging import apply_current_range, enable_auto_range
 from experiments.leakage_runner import run_leakage_test
 from experiments.power_execution import open_owned_session
+from experiments.run_support import check_run_destination, report_failure, require_run_name
 
-_RUN_NAME = re.compile(r"[A-Za-z0-9_-]{1,80}")
 DEFAULT_TIMEOUT_MS = 2000
 
 
@@ -33,8 +32,7 @@ def run_configured_leakage(document, run_name, *, timeout_ms=DEFAULT_TIMEOUT_MS,
     """Run one recorded constant-voltage leakage hold. Returns a process status."""
     destination = None
     try:
-        if not isinstance(run_name, str) or _RUN_NAME.fullmatch(run_name) is None:
-            raise ValueError("Run name requires 1-80 ASCII letters, digits, underscores or hyphens.")
+        require_run_name(run_name)
         from experiments.leakage_planning import validate_leakage_test
         from experiments.settings import settings_for
         base = validate_leakage_test(document)["preparation_config"]
@@ -46,10 +44,7 @@ def run_configured_leakage(document, run_name, *, timeout_ms=DEFAULT_TIMEOUT_MS,
             )
         root = Path(base["output"]["root_directory"]).absolute()
         destination = root / run_name
-        if any(p.is_symlink() for p in (root, *root.parents)) or ".." in root.parts:
-            raise ValueError("Recording root must not contain symlinks or parent traversal.")
-        if destination.exists():
-            raise ValueError("Run destination already exists; no retry, resume or overwrite.")
+        check_run_destination(destination)
         from acquisition.spot_acquisition import SpotAcquisition
         from drivers.dc_output import enable_dc_output
         from experiments.charge_setup import configure_charge_source
@@ -96,9 +91,4 @@ def run_configured_leakage(document, run_name, *, timeout_ms=DEFAULT_TIMEOUT_MS,
     except BaseException as error:
         if isinstance(error, SystemExit):
             raise
-        print(json.dumps({
-            "state": "raised", "error_type": type(error).__name__,
-            "error_message": str(error), "notes": list(getattr(error, "__notes__", ())),
-            "directory": None if destination is None else str(destination),
-        }, indent=2), file=sys.stderr)
-        return 130 if isinstance(error, KeyboardInterrupt) else 1
+        return report_failure(error, destination)
