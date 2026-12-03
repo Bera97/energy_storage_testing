@@ -21,6 +21,7 @@ from datetime import datetime, timezone
 import json
 
 from drivers.shutdown_reporting import attempt_shutdown_with_report
+from experiments.run_live import _new_smu
 
 
 def _error_document(error):
@@ -170,17 +171,6 @@ def _positive_integer(value):
         )
 
     return number
-
-
-def _new_smu(resource, timeout_ms, visa_library):
-    # Deliberately deferred until explicit --connect.
-    from drivers.keysight_b2902b import KeysightB2902B
-
-    return KeysightB2902B(
-        resource,
-        timeout_ms=timeout_ms,
-        visa_library=visa_library,
-    )
 
 
 def main(argv=None):
