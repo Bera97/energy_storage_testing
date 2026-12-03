@@ -737,7 +737,6 @@ def export_sweep(directory, output_directory):
         if stage["kind"] == "condition":
             cycle_rows.extend(_sweep_cycle_rows(stage, report["phases"]))
     grouped = _sweep_group_rows(cycle_rows)
-    is_hold_sweep = document["plan"]["experiment_type"] == "cv_hold_sweep"
     extra_fields = _sweep_export_fields(document["plan"]["experiment_type"])
     _write_sweep_csv(
         destination / "summary.csv",

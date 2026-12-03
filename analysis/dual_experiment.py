@@ -446,9 +446,6 @@ def export_dual_sweep(directory, output_directory):
     )
     destination.mkdir(parents=True)
     exporter = import_module("analysis.export_recorded_analysis")
-    is_hold_sweep = (
-        document["plan"]["experiment_type"] == "dual_cv_hold_sweep"
-    )
     extra_fields = _sweep_export_fields(document["plan"]["experiment_type"])
     phases = []
     cycles = []

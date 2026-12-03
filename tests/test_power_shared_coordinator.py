@@ -4,7 +4,6 @@ import json
 import re
 from pathlib import Path
 import pytest
-from experiments.constant_power import PowerLimits
 from experiments.dual_instrument_io import DualInstrumentSession
 from experiments.dual_preconditioning import build_dual_plan
 from experiments.power_planning import build_dual_constant_power_sweep_plan

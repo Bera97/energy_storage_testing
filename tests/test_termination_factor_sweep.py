@@ -13,7 +13,7 @@ from test_cv_hold_sweep import pair, rig, documents, single_rig
 from experiments.config import validate_config, load_config
 from experiments.sweeps import build_charge_current_sweep_plan, execute_charge_current_sweep
 from experiments.dual_preconditioning import build_dual_plan
-from analysis.export_experiment import validate_sweep, export_sweep, _sweep_group_rows
+from analysis.export_experiment import validate_sweep, export_sweep
 from analysis.dual_experiment import check_batch, export_dual_sweep
 
 KIND = "termination_current_factor_sweep"
