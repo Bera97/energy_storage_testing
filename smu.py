@@ -137,6 +137,30 @@ def _unified_power_analyze(documents, run_name):
     print(json.dumps(result,indent=2,allow_nan=False));return 0
 
 
+def _unified_esr_analyze(document, run_name):
+    """Offline ESR analysis; never opens an instrument."""
+    if (not isinstance(run_name, str) or not run_name or run_name in (".", "..")
+            or "/" in run_name or chr(92) in run_name):
+        raise ValueError("RUN_NAME must be a single recorded run-folder name.")
+    if "analysis_directory" not in document["output"]:
+        raise ValueError("Set output.analysis_directory in the ESR profile to use --analyze.")
+    source = Path(document["output"]["root_directory"]) / run_name
+    destination = Path(document["output"]["analysis_directory"]) / run_name
+    if not source.is_dir():
+        raise ValueError(
+            f"No recorded ESR run named {run_name!r} inside {source.parent.resolve()}."
+        )
+    try:
+        result = import_module("analysis.esr_analysis").analyze_esr_run(
+            source, destination, expected_document=document
+        )
+    except (OSError, ValueError, RuntimeError) as error:
+        print(f"ESR analysis failed: {error}", file=sys.stderr)
+        return 1
+    print(json.dumps(result, indent=2, allow_nan=False))
+    return 0 if result["valid"] else 1
+
+
 def _unified_leakage_analyze(document, run_name):
     """Offline leakage analysis; never opens an instrument."""
     if (not isinstance(run_name, str) or not run_name or run_name in (".", "..")
@@ -319,7 +343,7 @@ def _unified_main(arguments):
             if parsed.execute:
                 raise ValueError("ESR execution is not wired into this command yet.")
             if parsed.analyze is not None:
-                raise ValueError("ESR analysis is not wired into this command yet.")
+                return _unified_esr_analyze(documents[0], parsed.analyze)
             print(json.dumps(
                 import_module("experiments.esr_planning").build_esr_plan(documents[0]),
                 indent=2, allow_nan=False,

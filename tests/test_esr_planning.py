@@ -77,7 +77,7 @@ def test_cli_previews_through_the_public_command(capsys):
     plan = json.loads(capsys.readouterr().out)
     assert plan["experiment_type"] == KIND and plan["bursts_total"] == 4
     assert smu.main(["--config", path, "--preview"]) == 0
-@pytest.mark.parametrize("flags", [["--execute"], ["--analyze", "run1"]])
+@pytest.mark.parametrize("flags", [["--execute"]])
 def test_cli_refuses_modes_that_are_not_wired_yet(flags, capsys):
     path = str(ROOT / "configs" / "esr_interrupt_paired_7_8_ch1.yaml")
     assert smu.main(["--config", path, *flags]) == 1
