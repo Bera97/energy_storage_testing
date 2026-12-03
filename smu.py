@@ -409,7 +409,6 @@ def _unified_main(arguments):
             ))
             return 0
         power_kinds = ("constant_power_discharge_sweep", "profile_discharge_test")
-        profile_only = False  # profile execution and analysis exist for one and two channels
         if any(doc["experiment"]["type"] in power_kinds for doc in documents):
             if len({doc["experiment"]["type"] for doc in documents}) != 1:
                 raise ValueError("Use one or two constant-power profiles; do not mix experiment types.")
@@ -419,10 +418,6 @@ def _unified_main(arguments):
                     raise ValueError(
                         "Set output.analysis_directory in every CP profile to use --analyze."
                     )
-            if profile_only and (parsed.execute or parsed.analyze is not None):
-                raise ValueError(
-                    "Single-channel profile execution and analysis are not implemented yet; use --preview, or pass two profiles for the dual runner."
-                )
             planner = import_module("experiments.power_planning")
             plan = (
                 planner.build_constant_power_sweep_plan(documents[0])
@@ -450,9 +445,9 @@ def _unified_main(arguments):
                 return _unified_power_analyze(documents,parsed.analyze)
             single_channel = len(documents) == 1
             for preview in (plan,*plan.get("channels",[])):
-                preview["offline_analysis_available"] = not profile_only
-                preview["execution_available"] = not profile_only
-                preview["limitations"] = list(preview.get("limitations", [])) if profile_only else [
+                preview["offline_analysis_available"] = True
+                preview["execution_available"] = True
+                preview["limitations"] = [
                     (
                         "Supervised experimental single-channel execution via --execute; "
                         "physical qualification is not established."
