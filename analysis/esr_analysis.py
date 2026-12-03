@@ -5,7 +5,6 @@ this module never touches hardware.
 """
 import csv
 import json
-import math
 import statistics
 from pathlib import Path
 DEFAULT_FIT_REF_S = (0.01, 0.1, 1.0, 2.0, 5.0, 8.0)

@@ -216,6 +216,49 @@ stage sessions recorded verified shutdown and successful closure.
 Charge-compliance warnings remain recorded and require phase-aware interpretation.
 This is limited single-channel evidence, not dual-channel qualification or
 independent verification of physical ratings, calibration, or protection.
+## ESR current-step test
+`experiment.type: esr_current_step_test` measures the series resistance (ESR) of one cell or assembly
+with instrument-timed current steps. The channel holds each bias current (positive charges, negative
+discharges), then the SMU transient system outputs a short step and samples voltage, current and time
+with the same timer. Resistance is extracted at fixed reference times after the step, so always quote
+the reference time: the 7&8 assembly reads about 99 mOhm at 0.25 ms and about 270 mOhm at 5 s of recovery.
+All settings live in the profile's `esr:` section; the shared `charge`, `rest` and `discharge` sections
+are required by the schema and ignored. `execution` is required.
+```powershell
+python -m smu --config .\configs\esr_rest_7_8_ch1.yaml --preview
+python -m smu --config .\configs\esr_rest_7_8_ch1.yaml --execute --analyze
+python -m smu --config .\configs\esr_rest_7_8_ch1.yaml --analyze RUN_NAME
+```
+Bundled profiles (specimen `7&8`, channel 1):
+- `esr_rest_7_8_ch1.yaml`: 50 us sampling, steps from rest, reference times 0.25 ms to 100 ms.
+- `esr_interrupt_discharge_7_8_ch1.yaml`: six interruptions while discharging at 0.2 A; the voltage walks down about 0.06 V per burst.
+- `esr_interrupt_charge_7_8_ch1.yaml`: five interruptions while charging at 0.2 A.
+- `esr_interrupt_paired_7_8_ch1.yaml`: a discharge group, then a charge group, ending near the start voltage.
+- `esr_resistor_10mohm_ch1.yaml`: bench check for a 10 mOhm resistor with a narrow voltage window; verified offline only through `python -m smu`.
+Required `esr:` fields: `bias_a` (list, A; positive charges), `step_a`, `repeats`, `sample_us` (at least 20),
+`pre_ms`, `pulse_ms`, `post_ms`, `hold_s` (hold before the bursts of each bias), `recover_s` (hold between
+bursts) and `ref_ms` (reference times, well inside `pulse_ms`). Optional: `max_current_a`, `aperture_fraction`
+(0.8), `margin_v` (0.10), `window_v` (LOW, HIGH override of the safe window), `fit_ref_s` (seconds, for the
+fits) and `drift_hold_c_f` / `drift_cycle_c_f` (effective capacitances, 40 F and 70 F, for the voltage-drift
+prediction). A burst outputs bias, then bias plus or minus `step_a`, then bias; a step that ends near 0 A is an
+interruption.
+A run folder holds `esr_bursts.csv` (raw samples), `esr_monitor.csv` (holds), `esr_metadata.json` (plan,
+profile and outcome), `esr_summary.csv` and `COMPLETE`. `--analyze` writes `esr_summary.csv`, `esr_by_bias.csv`,
+`esr_fit.csv` and `ANALYSIS_COMPLETE` to `output.analysis_directory`, and refuses a profile that differs from
+the one recorded in the run.
+- The summary and by-bias values subtract the extrapolated pre-step trend. With current still flowing for seconds
+  they include a ramp term of about t/C, so use `esr_fit.csv` beyond about 100 ms.
+- The fit reports interruptions as recovery-referenced resistance (voltage after the interruption minus the
+  voltage just before it, divided by the current change). Steps with current still flowing are ramp-corrected
+  with a capacitance fitted from the late slope, which is a lower bound.
+- ESR depends on state of charge, and the recorded voltage before a burst is a terminal voltage under bias, so
+  it includes about 0.05 V of I*R at 0.2 A. Compare charge and discharge at the same rest voltage, not the same
+  terminal voltage.
+- The drift prediction is an early refusal, not protection. Protection is the voltage window checked at every
+  hold sample, the start-voltage check and outputs-off shutdown on every exit.
+Single channel only: two ESR profiles are refused. The method is not hardware-qualified. Hardware evidence
+recorded on 2026-12-03: `20261203_155437_esr_rest_7_8_ch1`, specimen `7&8`, channel 1. All 8 bursts completed
+with verified shutdown and reproduced the earlier standalone probe within about 1%.
 ## Developer commands
 ```powershell
 python -m pyflakes smu.py drivers acquisition experiments recording analysis checks tests
@@ -265,6 +308,9 @@ independent proof that every underlying resource closed.
 | `experiments/charge_setup.py` | Outputs-off charge configuration and preparation |
 | `experiments/discharge_setup.py` | Outputs-off discharge configuration and preparation |
 | `experiments/trace_timing.py` | Measurement-time mapping and host-deadline adapters |
+| `experiments/esr_planning.py` | ESR validation, burst schedule, drift prediction and preview |
+| `experiments/esr_runner.py` | ESR instrument access, monitored holds and recording |
+| `experiments/esr_execution.py` | ESR session ownership, run-folder policy and exit codes |
 | `experiments/` | Planning, phase controllers, monitoring, and execution coordination |
 | `drivers/` | Instrument/session/channel I/O and SCPI helpers |
 | `acquisition/monitored_acquisition.py` | Monitored acquisition and streaming CSV subclass |
@@ -274,6 +320,7 @@ independent proof that every underlying resource closed.
 | `recording/` | CSV, metadata, manifests, and recording finalization |
 | `analysis/export_experiment.py` | Single-experiment export and shared console presentation |
 | `analysis/dual_experiment.py` | Persisted dual-batch validation and analysis export |
+| `analysis/esr_analysis.py` | Offline ESR extraction, fits and by-bias tables |
 | `analysis/` | Offline evidence validation and numerical analysis |
 | `checks/` | Explicit developer diagnostics; not run automatically |
 | `tests/` | Offline regression tests |
