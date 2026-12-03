@@ -130,6 +130,9 @@ def validate_config(document):
     if isinstance(experiment, dict) and experiment.get("type") == "leakage_current_test":
         from experiments.leakage_planning import validate_leakage_test
         return validate_leakage_test(document)
+    if isinstance(experiment, dict) and experiment.get("type") == "esr_current_step_test":
+        from experiments.esr_planning import validate_esr_test
+        return validate_esr_test(document)
     if isinstance(experiment, dict) and experiment.get("type") == "profile_discharge_test":
         from experiments.profile_planning import validate_profile_discharge_test
         return validate_profile_discharge_test(document)

@@ -313,6 +313,18 @@ def _unified_main(arguments):
                 indent=2, allow_nan=False,
             ))
             return 0
+        if any(doc["experiment"]["type"] == "esr_current_step_test" for doc in documents):
+            if len(documents) != 1:
+                raise ValueError("Pass exactly one ESR profile; do not mix experiment types.")
+            if parsed.execute:
+                raise ValueError("ESR execution is not wired into this command yet.")
+            if parsed.analyze is not None:
+                raise ValueError("ESR analysis is not wired into this command yet.")
+            print(json.dumps(
+                import_module("experiments.esr_planning").build_esr_plan(documents[0]),
+                indent=2, allow_nan=False,
+            ))
+            return 0
         power_kinds = ("constant_power_discharge_sweep", "profile_discharge_test")
         profile_only = False  # profile execution and analysis exist for one and two channels
         if any(doc["experiment"]["type"] in power_kinds for doc in documents):
