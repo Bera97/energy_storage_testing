@@ -33,6 +33,8 @@ from acquisition.monitored_acquisition import MonitoredAcquisition
 from drivers.trace_timebase import configure_trace_timebase
 from experiments.acquisition_budget import build_acquisition_plan
 from experiments.config import require_charge_monitoring_settings
+from experiments.setup_common import fail_preparation, finite_readback, source_checks
+from experiments.setup_common import require_fresh_writer as _require_fresh_writer
 
 
 class DischargeConfigurationError(RuntimeError):
@@ -40,26 +42,7 @@ class DischargeConfigurationError(RuntimeError):
 
 
 def _finite_readback(value, name):
-    if isinstance(value, bool) or not isinstance(
-        value, (int, float)
-    ):
-        raise DischargeConfigurationError(
-            f"{name} readback must be a finite number."
-        )
-
-    try:
-        result = float(value)
-    except (ValueError, OverflowError) as error:
-        raise DischargeConfigurationError(
-            f"{name} readback must be a finite number."
-        ) from error
-
-    if not math.isfinite(result):
-        raise DischargeConfigurationError(
-            f"{name} readback must be a finite number."
-        )
-
-    return result
+    return finite_readback(value, name, DischargeConfigurationError)
 
 
 def configure_discharge_source(smu, document):
@@ -94,29 +77,7 @@ def configure_discharge_source(smu, document):
     )
     four_wire = config["instrument"]["four_wire"]
 
-    def checked(operation, *arguments):
-        result = operation(*arguments)
-        smu.check_errors()
-        return result
-
-    def require_outputs_off():
-        for channel in (smu.chan1, smu.chan2):
-            state = checked(channel.get_output_state)
-
-            if state is not False:
-                raise DischargeConfigurationError(
-                    f"Channel {channel.channel} must explicitly "
-                    "report output OFF."
-                )
-
-    def require_text(command, expected):
-        response = checked(smu._query, command)
-
-        if response.strip().upper() != expected:
-            raise DischargeConfigurationError(
-                f"{command}: expected {expected!r}, "
-                f"received {response!r}."
-            )
+    checked, require_outputs_off, require_text = source_checks(smu, DischargeConfigurationError)
 
     smu.check_errors()
     require_outputs_off()
@@ -238,20 +199,6 @@ class PreparedDischarge:
     evidence: dict
     acquisition: object
     transport: DischargeTraceTransport
-
-
-def _require_fresh_writer(writer):
-    if writer.closed:
-        raise ValueError("CSV writer must be open.")
-
-    if writer.failed:
-        raise ValueError("CSV writer must not be failed.")
-
-    if (
-        type(writer.records_flushed) is not int
-        or writer.records_flushed != 0
-    ):
-        raise ValueError("CSV writer must be fresh.")
 
 
 def prepare_discharge(
@@ -380,29 +327,5 @@ def prepare_discharge(
         )
 
     except BaseException as original_error:
-        evidence["state"] = "raised"
-        evidence["error"] = {
-            "type": type(original_error).__name__,
-            "message": str(original_error),
-        }
-
-        try:
-            smu.shutdown()
-        except BaseException as cleanup_error:
-            evidence["shutdown_verified"] = False
-            evidence["cleanup_error"] = {
-                "type": type(cleanup_error).__name__,
-                "message": str(cleanup_error),
-            }
-            original_error.add_note(
-                "Discharge preparation cleanup could not verify "
-                "shutdown: "
-                f"{type(cleanup_error).__name__}: {cleanup_error}"
-            )
-        else:
-            evidence["shutdown_verified"] = True
-
-        original_error.discharge_preparation_report = deepcopy(
-            evidence
-        )
+        fail_preparation(smu, evidence, original_error, "Discharge")
         raise
