@@ -18,7 +18,6 @@ Host deadlines cannot interrupt blocked VISA operations.
 import argparse
 from datetime import datetime, timezone
 import json
-import math
 from pathlib import Path
 from statistics import fmean
 import time
@@ -28,6 +27,11 @@ from checks.outputs_off import _new_smu
 from checks.resistor_load import (
     DeadlineMonitoredAcquisition,
     _cleanup_preserving_original,
+    _report_failure,
+    _require_sample_gaps,
+    _run_in_session,
+    _save_failed_run,
+    _require_readbacks,
 )
 from drivers.dc_output import enable_dc_output
 from drivers.smu_ranges import SMURanges
@@ -132,23 +136,7 @@ def _prepare_current_source(smu, acquisition):
             "Current-source configuration readback mismatch."
         )
 
-    for key, expected in (
-        ("current_setpoint_a", SETTINGS["current_a"]),
-        (
-            "voltage_compliance_v",
-            SETTINGS["voltage_compliance_v"],
-        ),
-        ("nplc", SETTINGS["nplc"]),
-    ):
-        if not math.isclose(
-            evidence[key],
-            expected,
-            rel_tol=1e-6,
-            abs_tol=1e-12,
-        ):
-            raise RuntimeError(
-                f"Configuration readback mismatch: {key}."
-            )
+    _require_readbacks(evidence, (('current_setpoint_a', SETTINGS['current_a']), ('voltage_compliance_v', SETTINGS['voltage_compliance_v']), ('nplc', SETTINGS['nplc'])))
 
     for item in (smu.chan1, smu.chan2):
         if checked(item.get_output_state) is not False:
@@ -194,13 +182,7 @@ def _qualify_result(result):
                 f"Record {index} failed current-source checks."
             )
 
-    for earlier, later in zip(records, records[1:]):
-        gap = later.timestamp_s - earlier.timestamp_s
-
-        if not 0 < gap <= SETTINGS["maximum_sample_gap_s"]:
-            raise RuntimeError(
-                f"Unexpected current-source sample gap: {gap!r}."
-            )
+    _require_sample_gaps(records, SETTINGS["maximum_sample_gap_s"], "current-source")
 
 
 def run_current_source_test(smu, base_directory, run_id):
@@ -295,57 +277,7 @@ def run_current_source_test(smu, base_directory, run_id):
         return result, directory
 
     except BaseException as original_error:
-        if not hasattr(original_error, "partial_readings"):
-            original_error.partial_readings = tuple(
-                result.readings
-                if result is not None
-                else getattr(acquisition, "readings", ())
-            )
-
-        previous_shutdown = _cleanup_preserving_original(
-            smu,
-            original_error,
-        )
-
-        if run is not None and not run.finalized:
-            if previous_shutdown is not None:
-                run._document["metadata"][
-                    "previous_shutdown_report"
-                ] = previous_shutdown
-
-            if (
-                not run.writer.closed
-                and not run.writer.failed
-                and run.writer.records_flushed == 0
-            ):
-                try:
-                    run.writer.write_batch(
-                        original_error.partial_readings
-                    )
-                except BaseException as write_error:
-                    original_error.add_note(
-                        "Partial current-source data could not "
-                        "be saved: "
-                        f"{type(write_error).__name__}: {write_error}"
-                    )
-
-            try:
-                original_error.run_directory = run.fail(
-                    original_error
-                )
-            except BaseException as export_error:
-                original_error.add_note(
-                    "Current-source failure export also failed: "
-                    f"{type(export_error).__name__}: {export_error}"
-                )
-
-                try:
-                    run.close()
-                except BaseException as close_error:
-                    original_error.add_note(
-                        "Current-source CSV close also failed: "
-                        f"{type(close_error).__name__}: {close_error}"
-                    )
+        _save_failed_run(smu, run, acquisition, result, original_error, "current-source", _cleanup_preserving_original)
 
         raise
 
@@ -399,80 +331,10 @@ def main(argv=None):
         }, indent=2))
         return 0
 
-    smu = None
-    primary_error = None
-    result = None
-    directory = None
-
-    try:
-        smu = _new_smu(
-            arguments.resource,
-            5000,
-            arguments.visa_library,
-        )
-        smu.connect()
-
-        result, directory = run_current_source_test(
-            smu,
-            arguments.base_directory,
-            run_id,
-        )
-
-    except BaseException as error:
-        primary_error = error
-
-    finally:
-        if smu is not None:
-            if smu.is_connected:
-                try:
-                    smu.shutdown()
-                except BaseException as cleanup_error:
-                    if primary_error is None:
-                        primary_error = cleanup_error
-                    else:
-                        primary_error.add_note(
-                            "Final session shutdown also failed: "
-                            f"{type(cleanup_error).__name__}: "
-                            f"{cleanup_error}"
-                        )
-
-            try:
-                smu.close()
-            except BaseException as close_error:
-                if primary_error is None:
-                    primary_error = close_error
-                else:
-                    primary_error.add_note(
-                        "VISA close also failed: "
-                        f"{type(close_error).__name__}: {close_error}"
-                    )
+    primary_error, result, directory = _run_in_session(arguments, run_id, run_current_source_test, _new_smu)
 
     if primary_error is not None:
-        recorded_directory = getattr(
-            primary_error,
-            "run_directory",
-            directory,
-        )
-
-        print(json.dumps({
-            "state": "raised",
-            "error_type": type(primary_error).__name__,
-            "error_message": str(primary_error),
-            "error_notes": list(
-                getattr(primary_error, "__notes__", ())
-            ),
-            "run_directory": (
-                str(recorded_directory)
-                if recorded_directory is not None
-                else None
-            ),
-        }, indent=2))
-
-        return (
-            130
-            if isinstance(primary_error, KeyboardInterrupt)
-            else 1
-        )
+        return _report_failure(primary_error, directory)
 
     mean_voltage = fmean(
         reading.voltage_v for reading in result.readings

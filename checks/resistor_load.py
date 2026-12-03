@@ -158,23 +158,7 @@ def _prepare(smu, acquisition):
             "Resistor-test configuration readback mismatch."
         )
 
-    for key, expected in (
-        ("voltage_setpoint_v", SETTINGS["voltage_v"]),
-        (
-            "current_compliance_a",
-            SETTINGS["current_compliance_a"],
-        ),
-        ("nplc", SETTINGS["nplc"]),
-    ):
-        if not math.isclose(
-            evidence[key],
-            expected,
-            rel_tol=1e-6,
-            abs_tol=1e-12,
-        ):
-            raise RuntimeError(
-                f"Configuration readback mismatch: {key}."
-            )
+    _require_readbacks(evidence, (('voltage_setpoint_v', SETTINGS['voltage_v']), ('current_compliance_a', SETTINGS['current_compliance_a']), ('nplc', SETTINGS['nplc'])))
 
     for item in (smu.chan1, smu.chan2):
         if checked(item.get_output_state) is not False:
@@ -219,13 +203,7 @@ def _qualify_result(result):
                 f"Record {index} failed resistor-test checks."
             )
 
-    for earlier, later in zip(records, records[1:]):
-        gap = later.timestamp_s - earlier.timestamp_s
-
-        if not 0 < gap <= SETTINGS["maximum_sample_gap_s"]:
-            raise RuntimeError(
-                f"Unexpected resistor-test sample gap: {gap!r}."
-            )
+    _require_sample_gaps(records, SETTINGS["maximum_sample_gap_s"], "resistor-test")
 
 
 def _cleanup_preserving_original(smu, error):
@@ -240,6 +218,128 @@ def _cleanup_preserving_original(smu, error):
         )
 
     return previous
+
+
+def _save_failed_run(smu, run, acquisition, result, original_error, noun, cleanup):
+    """Failure path shared by the resistor commissioning tests; the caller re-raises.
+    Attaches the retained readings, shuts down, then saves what can be saved.
+    """
+    if not hasattr(original_error, "partial_readings"):
+        original_error.partial_readings = tuple(
+            result.readings
+            if result is not None
+            else getattr(acquisition, "readings", ())
+        )
+    previous_shutdown = cleanup(smu, original_error)
+    if run is not None and not run.finalized:
+        if previous_shutdown is not None:
+            run._document["metadata"]["previous_shutdown_report"] = previous_shutdown
+        # Preserve retained data after cleanup. Never retry
+        # a writer that may have partly written a failed batch.
+        if (
+            not run.writer.closed
+            and not run.writer.failed
+            and run.writer.records_flushed == 0
+        ):
+            try:
+                run.writer.write_batch(original_error.partial_readings)
+            except BaseException as write_error:
+                original_error.add_note(
+                    f"Partial {noun} data could not be saved: "
+                    f"{type(write_error).__name__}: {write_error}"
+                )
+        try:
+            original_error.run_directory = run.fail(original_error)
+        except BaseException as export_error:
+            original_error.add_note(
+                f"{noun.capitalize()} failure export also failed: "
+                f"{type(export_error).__name__}: {export_error}"
+            )
+            try:
+                run.close()
+            except BaseException as close_error:
+                original_error.add_note(
+                    f"{noun.capitalize()} CSV close also failed: "
+                    f"{type(close_error).__name__}: {close_error}"
+                )
+def _run_in_session(arguments, run_id, run_test, new_smu):
+    """Open the instrument, run one test, then always shut down and close.
+    Returns (primary_error, result, directory); the caller reports the error.
+    """
+    smu = None
+    primary_error = None
+    result = None
+    directory = None
+    try:
+        smu = new_smu(
+            arguments.resource,
+            5000,
+            arguments.visa_library,
+        )
+        smu.connect()
+        result, directory = run_test(
+            smu,
+            arguments.base_directory,
+            run_id,
+        )
+    except BaseException as error:
+        primary_error = error
+    finally:
+        if smu is not None:
+            if smu.is_connected:
+                try:
+                    smu.shutdown()
+                except BaseException as cleanup_error:
+                    if primary_error is None:
+                        primary_error = cleanup_error
+                    else:
+                        primary_error.add_note(
+                            "Final session shutdown also failed: "
+                            f"{type(cleanup_error).__name__}: "
+                            f"{cleanup_error}"
+                        )
+            try:
+                smu.close()
+            except BaseException as close_error:
+                if primary_error is None:
+                    primary_error = close_error
+                else:
+                    primary_error.add_note(
+                        "VISA close also failed: "
+                        f"{type(close_error).__name__}: {close_error}"
+                    )
+    return primary_error, result, directory
+def _report_failure(primary_error, directory):
+    """Print the JSON failure report and return the process status."""
+    recorded_directory = getattr(primary_error, "run_directory", directory)
+    print(json.dumps({
+        "state": "raised",
+        "error_type": type(primary_error).__name__,
+        "error_message": str(primary_error),
+        "error_notes": list(getattr(primary_error, "__notes__", ())),
+        "run_directory": (
+            str(recorded_directory)
+            if recorded_directory is not None
+            else None
+        ),
+    }, indent=2))
+    return 130 if isinstance(primary_error, KeyboardInterrupt) else 1
+def _require_sample_gaps(records, maximum_gap_s, label):
+    """Require strictly increasing timestamps with no gap above the limit."""
+    for earlier, later in zip(records, records[1:]):
+        gap = later.timestamp_s - earlier.timestamp_s
+        if not 0 < gap <= maximum_gap_s:
+            raise RuntimeError(f"Unexpected {label} sample gap: {gap!r}.")
+def _require_readbacks(evidence, expected):
+    """Require each named readback to match its configured value."""
+    for key, value in expected:
+        if not math.isclose(
+            evidence[key],
+            value,
+            rel_tol=1e-6,
+            abs_tol=1e-12,
+        ):
+            raise RuntimeError(f"Configuration readback mismatch: {key}.")
 
 
 def run_resistor_test(smu, base_directory, run_id):
@@ -334,57 +434,7 @@ def run_resistor_test(smu, base_directory, run_id):
         return result, directory
 
     except BaseException as original_error:
-        if not hasattr(original_error, "partial_readings"):
-            original_error.partial_readings = tuple(
-                result.readings
-                if result is not None
-                else getattr(acquisition, "readings", ())
-            )
-
-        previous_shutdown = _cleanup_preserving_original(
-            smu,
-            original_error,
-        )
-
-        if run is not None and not run.finalized:
-            if previous_shutdown is not None:
-                run._document["metadata"][
-                    "previous_shutdown_report"
-                ] = previous_shutdown
-
-            # Preserve retained data after cleanup. Never retry
-            # a writer that may have partly written a failed batch.
-            if (
-                not run.writer.closed
-                and not run.writer.failed
-                and run.writer.records_flushed == 0
-            ):
-                try:
-                    run.writer.write_batch(
-                        original_error.partial_readings
-                    )
-                except BaseException as write_error:
-                    original_error.add_note(
-                        "Partial resistor data could not be saved: "
-                        f"{type(write_error).__name__}: {write_error}"
-                    )
-
-            try:
-                original_error.run_directory = run.fail(
-                    original_error
-                )
-            except BaseException as export_error:
-                original_error.add_note(
-                    "Resistor failure export also failed: "
-                    f"{type(export_error).__name__}: {export_error}"
-                )
-                try:
-                    run.close()
-                except BaseException as close_error:
-                    original_error.add_note(
-                        "Resistor CSV close also failed: "
-                        f"{type(close_error).__name__}: {close_error}"
-                    )
+        _save_failed_run(smu, run, acquisition, result, original_error, "resistor", _cleanup_preserving_original)
 
         raise
 
@@ -448,53 +498,7 @@ def main(argv=None):
         }, indent=2))
         return 0
 
-    smu = None
-    primary_error = None
-    result = None
-    directory = None
-
-    try:
-        smu = _new_smu(
-            arguments.resource,
-            5000,
-            arguments.visa_library,
-        )
-        smu.connect()
-
-        result, directory = run_resistor_test(
-            smu,
-            arguments.base_directory,
-            run_id,
-        )
-
-    except BaseException as error:
-        primary_error = error
-
-    finally:
-        if smu is not None:
-            if smu.is_connected:
-                try:
-                    smu.shutdown()
-                except BaseException as cleanup_error:
-                    if primary_error is None:
-                        primary_error = cleanup_error
-                    else:
-                        primary_error.add_note(
-                            "Final session shutdown also failed: "
-                            f"{type(cleanup_error).__name__}: "
-                            f"{cleanup_error}"
-                        )
-
-            try:
-                smu.close()
-            except BaseException as close_error:
-                if primary_error is None:
-                    primary_error = close_error
-                else:
-                    primary_error.add_note(
-                        "VISA close also failed: "
-                        f"{type(close_error).__name__}: {close_error}"
-                    )
+    primary_error, result, directory = _run_in_session(arguments, run_id, run_resistor_test, _new_smu)
 
     if primary_error is not None:
         print(json.dumps({
