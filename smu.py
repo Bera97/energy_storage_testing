@@ -161,6 +161,53 @@ def _unified_esr_analyze(document, run_name):
     return 0 if result["valid"] else 1
 
 
+def _unified_dual_esr_analyze(documents, run_name):
+    """Offline analysis of a two-channel ESR run; never opens an instrument."""
+    if (not isinstance(run_name, str) or not run_name or run_name in (".", "..")
+            or "/" in run_name or chr(92) in run_name):
+        raise ValueError("RUN_NAME must be a single recorded run-folder name.")
+    if any("analysis_directory" not in doc["output"] for doc in documents):
+        raise ValueError("Set output.analysis_directory in both ESR profiles to use --analyze.")
+    source = Path(documents[0]["output"]["root_directory"]) / run_name
+    destination = Path(documents[0]["output"]["analysis_directory"]) / run_name
+    if not source.is_dir():
+        raise ValueError(
+            f"No recorded dual ESR run named {run_name!r} inside {source.parent.resolve()}."
+        )
+    try:
+        result = import_module("analysis.esr_analysis").analyze_dual_esr_run(
+            source, destination, expected_documents=documents
+        )
+    except (OSError, ValueError, RuntimeError) as error:
+        print(f"ESR analysis failed: {error}", file=sys.stderr)
+        return 1
+    print(json.dumps(result, indent=2, allow_nan=False))
+    return 0 if result["valid"] else 1
+def _unified_esr_dual(parsed, documents):
+    """Preview, execute and analyze two ESR profiles (channel 1 and channel 2)."""
+    planning = import_module("experiments.esr_planning")
+    ordered = planning.validate_dual_esr(documents)
+    if parsed.execute:
+        if parsed.analyze is not None and any(
+                "analysis_directory" not in doc["output"] for doc in ordered):
+            raise ValueError("Set output.analysis_directory in both ESR profiles to use --analyze.")
+        run_name = _unified_run_name(ordered[0])
+        status = import_module(
+            "experiments.esr_dual_execution"
+        ).run_configured_dual_esr(ordered, run_name)
+        if status != 0:
+            if parsed.analyze is not None:
+                print("Run did not complete; analysis skipped.", file=sys.stderr)
+            return status
+        if parsed.analyze is not None:
+            return _unified_dual_esr_analyze(ordered, run_name)
+        return 0
+    if parsed.analyze is not None:
+        return _unified_dual_esr_analyze(ordered, parsed.analyze)
+    print(json.dumps(planning.build_dual_esr_plan(ordered), indent=2, allow_nan=False))
+    return 0
+
+
 def _unified_leakage_analyze(document, run_name):
     """Offline leakage analysis; never opens an instrument."""
     if (not isinstance(run_name, str) or not run_name or run_name in (".", "..")
@@ -338,8 +385,10 @@ def _unified_main(arguments):
             ))
             return 0
         if any(doc["experiment"]["type"] == "esr_current_step_test" for doc in documents):
+            if len(documents) == 2:
+                return _unified_esr_dual(parsed, documents)
             if len(documents) != 1:
-                raise ValueError("Pass exactly one ESR profile; do not mix experiment types.")
+                raise ValueError("Pass one ESR profile, or two for both channels.")
             if parsed.execute:
                 run_name = _unified_run_name(documents[0])
                 status = import_module(

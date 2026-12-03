@@ -256,7 +256,12 @@ the one recorded in the run.
   terminal voltage.
 - The drift prediction is an early refusal, not protection. Protection is the voltage window checked at every
   hold sample, the start-voltage check and outputs-off shutdown on every exit.
-Single channel only: two ESR profiles are refused. The method is not hardware-qualified. Hardware evidence
+Two channels: pass one profile for channel 1 and one for channel 2, for example `esr_rest_7_8_ch1.yaml` with
+`esr_rest_5_6_ch2.yaml`. They need the same VISA resource, expected serial and output folders and different
+specimen IDs. The channels run one after the other, channel 1 first, in one shared instrument session. The run
+folder holds `channel_1/`, `channel_2/` and `esr_dual.json`; a failure on channel 1 means channel 2 is not
+started, and analysis exports one folder per channel. The two-channel mode has only been exercised on the
+simulator so far. The method is not hardware-qualified. Hardware evidence
 recorded on 2026-12-03: `20261203_155437_esr_rest_7_8_ch1`, specimen `7&8`, channel 1. All 8 bursts completed
 with verified shutdown and reproduced the earlier standalone probe within about 1%.
 ## Developer commands
@@ -311,6 +316,7 @@ independent proof that every underlying resource closed.
 | `experiments/esr_planning.py` | ESR validation, burst schedule, drift prediction and preview |
 | `experiments/esr_runner.py` | ESR instrument access, monitored holds and recording |
 | `experiments/esr_execution.py` | ESR session ownership, run-folder policy and exit codes |
+| `experiments/esr_dual_execution.py` | Two-channel ESR run in one shared session |
 | `experiments/` | Planning, phase controllers, monitoring, and execution coordination |
 | `drivers/` | Instrument/session/channel I/O and SCPI helpers |
 | `acquisition/monitored_acquisition.py` | Monitored acquisition and streaming CSV subclass |

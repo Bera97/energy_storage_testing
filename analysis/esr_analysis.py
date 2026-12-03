@@ -338,3 +338,32 @@ def analyze_esr_run(source, destination, *, expected_document=None):
         "configuration_checked": checked,
         "destination": str(destination),
     }
+
+
+def analyze_dual_esr_run(source, destination, *, expected_documents=None):
+    """Replay a recorded two-channel ESR run. Only completed channels are analyzed; never opens an instrument."""
+    source = Path(source)
+    destination = Path(destination)
+    manifest_path = source / "esr_dual.json"
+    if not manifest_path.is_file():
+        raise ValueError(f"{source} is not a recorded dual ESR run (esr_dual.json is missing).")
+    if destination.resolve() == source.resolve() or source.resolve() in destination.resolve().parents:
+        raise ValueError("Analysis output must be outside the recorded run folder.")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    documents = {}
+    if expected_documents is not None:
+        documents = {document["instrument"]["channel"]: document for document in expected_documents}
+        if sorted(documents) != sorted(entry["channel"] for entry in manifest["channels"]):
+            raise ValueError("CLI profiles do not match the recorded channels.")
+    channels = {}
+    for entry in manifest["channels"]:
+        if entry["state"] != "completed":
+            channels[entry["directory"]] = {"valid": False, "analyzed": False, "state": entry["state"]}
+            continue
+        print(f"--- channel {entry['channel']} (specimen {entry['specimen_id']}) ---")
+        channels[entry["directory"]] = analyze_esr_run(
+            source / entry["directory"], destination / entry["directory"],
+            expected_document=documents.get(entry["channel"]))
+    valid = manifest.get("state") == "completed" and all(item["valid"] for item in channels.values())
+    return {"valid": bool(valid), "state": manifest.get("state"), "channels": channels,
+            "destination": str(destination)}

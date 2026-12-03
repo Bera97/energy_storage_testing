@@ -186,3 +186,58 @@ def build_esr_plan(document):
     }
     json.dumps(plan, allow_nan=False)
     return plan
+
+
+def validate_dual_esr(documents):
+    """Return the two ESR profiles ordered by channel after checking they can share one session."""
+    if not isinstance(documents, (list, tuple)) or len(documents) != 2:
+        raise ValueError("Dual ESR needs exactly two profiles.")
+    for document in documents:
+        experiment = document.get("experiment") if isinstance(document, dict) else None
+        if not isinstance(experiment, dict) or experiment.get("type") != KIND:
+            raise ValueError(f"Dual ESR needs two experiment.type={KIND} profiles.")
+    ordered = sorted(documents, key=lambda document: document["instrument"]["channel"])
+    if [document["instrument"]["channel"] for document in ordered] != [1, 2]:
+        raise ValueError("Dual ESR needs one profile for channel 1 and one for channel 2.")
+    specimens = [document["dut"]["specimen_id"] for document in ordered]
+    if specimens[0] == specimens[1] or any(str(item).startswith("REPLACE") for item in specimens):
+        raise ValueError("Dual ESR needs two different, non-placeholder specimen IDs.")
+    first, second = ordered
+    if first["instrument"]["visa_address"] != second["instrument"]["visa_address"]:
+        raise ValueError("Both ESR profiles must use the same VISA resource.")
+    if first.get("execution", {}).get("expected_serial") != second.get("execution", {}).get("expected_serial"):
+        raise ValueError("Both ESR profiles must specify the same expected serial.")
+    roots = [Path(document["output"]["root_directory"]).resolve() for document in ordered]
+    analysis = [document["output"].get("analysis_directory") for document in ordered]
+    if (roots[0] != roots[1] or (analysis[0] is None) != (analysis[1] is None)
+            or (analysis[0] is not None and Path(analysis[0]).resolve() != Path(analysis[1]).resolve())):
+        raise ValueError("Use the same output root and analysis directory in both ESR profiles.")
+    for document in ordered:
+        _parse(document)
+    return ordered
+def build_dual_esr_plan(documents):
+    ordered = validate_dual_esr(documents)
+    plans = [build_esr_plan(document) for document in ordered]
+    plan = {
+        "esr_probe_schema_version": SCHEMA,
+        "experiment_type": KIND,
+        "dual": True,
+        "state": "preview",
+        "will_connect": False,
+        "will_enable_output": False,
+        "execution_order": "channel 1, then channel 2, in one shared instrument session",
+        "resource": plans[0]["resource"],
+        "expected_serial": plans[0]["expected_serial"],
+        "run_root": plans[0]["run_root"],
+        "analysis_directory": plans[0]["analysis_directory"],
+        "bursts_total": sum(item["bursts_total"] for item in plans),
+        "channels": plans,
+        "limitations": [
+            "Not hardware-qualified; supervised bench use only.",
+            "Preview does not connect or enable output.",
+            "The channels run one after the other, not at the same time.",
+            "A failure on channel 1 means channel 2 is not started; there is no retry or resume.",
+        ],
+    }
+    json.dumps(plan, allow_nan=False)
+    return plan
