@@ -127,6 +127,11 @@ def build_plan(document, args):
                      "maximum voltage")
     if v_min + margin_v >= v_max - margin_v:
         raise ValueError("--margin-v leaves no usable voltage window.")
+    window = [v_min + margin_v, v_max - margin_v]
+    if args.window_v is not None:
+        window = parse_float_list(args.window_v, "--window-v")
+        if len(window) != 2 or window[0] >= window[1] or window[1] > v_max:
+            raise ValueError("--window-v must be LOW,HIGH with LOW < HIGH <= maximum voltage.")
 
     sequence = []
     for bias in biases:
@@ -159,7 +164,7 @@ def build_plan(document, args):
         "step_a": step, "current_ceiling_a": ceiling,
         "hold_s": hold_s, "recover_s": recover_s, "repeats": repeats,
         "ref_ms": ref_ms,
-        "voltage_window_v": [v_min + margin_v, v_max - margin_v],
+        "voltage_window_v": window,
         "compliance_v": v_max,
         "sequence": sequence,
         "predicted_cumulative_voltage_shift_v": excursion,
@@ -275,12 +280,15 @@ class Instrument:
         self.ch = smu.chan1 if channel == 1 else smu.chan2
         self.sleep = sleep
         self.clock = clock
+        self.history = []
 
     def write(self, command):
+        self.history.append(("W", command[:80]))
         self.smu._write(command)
         self.smu.check_errors()
 
     def query(self, command):
+        self.history.append(("Q", command[:80]))
         response = self.smu._query(command)
         self.smu.check_errors()
         return response
@@ -328,6 +336,8 @@ class Instrument:
         ch.configure_spot_measurement(nplc)
         self.smu.check_errors()
         self.write(f":SENS{n}:CURR:NPLC {nplc:.12g}")
+        self.write(f":SENS{n}:CURR:RANG:AUTO OFF")
+        self.write(f":SENS{n}:CURR:RANG {source_range:.12g}")
         apertures = {
             "voltage_s": self.number(f":SENS{n}:VOLT:APER?"),
             "current_s": self.number(f":SENS{n}:CURR:APER?"),
@@ -431,8 +441,8 @@ class Instrument:
         if int(self.number(f":TRAC{n}:POIN:ACT?")) != pts:
             raise RuntimeError("Trace point count differs from the request.")
         records = []
-        for start in range(0, pts, 250):
-            count = min(250, pts - start)
+        for start in range(0, pts, 50):
+            count = min(50, pts - start)
             fields = [f.strip() for f in self.query(f":TRAC{n}:DATA? {start},{count}").split(",")]
             if len(fields) != 4 * count:
                 raise RuntimeError("Unexpected trace record count.")
@@ -546,6 +556,11 @@ def run_execute(document, plan, smu_factory, root=None, sleep=time.sleep, clock=
     except BaseException as error:
         primary = error
         meta["error"] = {"type": type(error).__name__, "message": str(error)}
+        if inst is not None:
+            meta["last_commands"] = [list(item) for item in inst.history[-12:]]
+            print("Last SCPI commands before the failure:", file=sys.stderr)
+            for kind, command in inst.history[-12:]:
+                print(f"  {kind} {command}", file=sys.stderr)
     finally:
         shutdown_ok = False
         try:
@@ -852,6 +867,8 @@ def build_parser():
     p.add_argument("--recover-s", type=float, default=1.0, help="Hold between bursts.")
     p.add_argument("--repeats", type=int, default=5)
     p.add_argument("--margin-v", type=float, default=0.10, help="Margin inside the voltage ratings.")
+    p.add_argument("--window-v", default=None,
+                   help="LOW,HIGH override of the safe voltage window (bench resistor checks only).")
     return p
 
 
