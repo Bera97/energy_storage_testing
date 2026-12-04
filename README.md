@@ -11,12 +11,31 @@ What is in the repository:
 - `analysis/`: validates finished runs and writes summaries.
 - `checks/`: small manual diagnostics. `tests/`: offline test suite.
 ## Setup
-Use the existing virtual environment on the instrument PC:
+The software runs in a Python virtual environment called `.SMUvenv` in the repository folder. It is not stored in Git, so every PC builds its own from `requirements.txt`, which pins the exact package versions of the instrument PC (PyYAML, PyVISA, numpy, matplotlib, pytest, pyflakes and their dependencies).
+You need:
+- Python 3.11 (the instrument PC uses 3.11.9). Check with `py -3.11 --version`.
+- Git, to clone the repository.
+- A VISA backend such as the Keysight IO Libraries. PyVISA alone is not enough, and pip cannot install it.
+### Create the environment
 ```powershell
+git clone https://github.com/Bera97/energy_storage_testing.git
+cd energy_storage_testing
+py -3.11 -m venv .SMUvenv
 .\.SMUvenv\Scripts\Activate.ps1
-python -m smu --help
+python -m pip install -r requirements.txt
 ```
-For a fresh environment (Python 3.11 or newer): `python -m venv .SMUvenv`, activate it, then `python -m pip install PyYAML PyVISA pytest pyflakes`. Live control also needs a VISA backend such as the Keysight IO Libraries; PyVISA alone is not enough.
+### Check that it works
+```powershell
+python -m smu --help
+python -m pytest tests -q
+python checks\check_visa.py
+```
+The tests run offline. `check_visa.py` needs the SMU connected over USB and lists what VISA can see.
+### Daily use
+- Activate the environment in every new terminal with `.\.SMUvenv\Scripts\Activate.ps1`. The prompt then starts with `(.SMUvenv)`. Leave it with `deactivate`.
+- If PowerShell refuses to run the activation script, allow it for this window only: `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`.
+- Do not copy or move the `.SMUvenv` folder to another PC: it stores absolute paths. Delete it (`Remove-Item -Recurse -Force .SMUvenv`) and create it again with the commands above.
+- After installing or upgrading a package, refresh the list and commit it: `python -m pip freeze | Set-Content -Encoding ascii requirements.txt`.
 ## Commands
 ```powershell
 # Preview: validate the profile and print the plan. No hardware. This is the default.
