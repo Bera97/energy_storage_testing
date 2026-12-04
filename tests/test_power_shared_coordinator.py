@@ -10,7 +10,6 @@ from experiments.power_planning import build_dual_constant_power_sweep_plan
 from experiments.power_shared_transport import SharedPowerSession, BorrowedPowerChannel
 from experiments.power_shared_coordinator import MANIFEST, run_shared_power_sweep
 from experiments.power_sweep_contract import read_json
-from test_charge_current_sweep import profile
 from test_constant_power_planning import power_profile
 from test_power_shared_phases import TraceWire
 

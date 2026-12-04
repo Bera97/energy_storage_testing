@@ -317,11 +317,10 @@ and `edge_compensation` default to false. Bundled profiles: `profile_current_tri
 
 ## Developer commands
 ```powershell
-python -m pyflakes smu.py drivers acquisition experiments recording analysis checks
+python -m pyflakes smu.py drivers acquisition experiments recording analysis checks tests
 python -m pytest tests -q
 git --no-pager diff --check
 ```
-Do not run pyflakes on `tests`: several test modules import pytest fixtures from sibling test modules, which pyflakes reports as unused or redefined.
 The public experiment CLI is `python -m smu`; it calls operation functions
 directly rather than constructing argument lists for backend parsers.
 The legacy `python -m experiments` planning entry point and the parsers in
@@ -382,7 +381,7 @@ independent proof that every underlying resource closed.
 | `analysis/esr_analysis.py` | Offline ESR extraction, fits and by-bias tables |
 | `analysis/` | Offline evidence validation and numerical analysis |
 | `checks/` | Explicit developer diagnostics; not run automatically |
-| `tests/` | Offline regression tests |
+| `tests/` | Offline regression tests; shared fixtures in `conftest.py` |
 
 ## Extension points and deferred experiments
 Implemented experiment types include preconditioning, charging-current sweeps,

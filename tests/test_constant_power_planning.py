@@ -5,7 +5,6 @@ from pathlib import Path
 import pytest
 import yaml
 import smu
-from test_charge_current_sweep import profile
 from experiments.config import load_config, validate_config
 from experiments.power_planning import (
     build_constant_power_sweep_plan, build_dual_constant_power_sweep_plan,

@@ -8,8 +8,6 @@ import smu
 from analysis.shared_power_replay import replay_shared_power_acquisition, validate_shared_power_acquisition, inventory, MANIFEST
 from analysis.export_shared_power import export_shared_power_analysis, validate_shared_power_analysis, MARKER
 from experiments.power_sweep_contract import read_json, write_json, digest, tree_files
-from test_power_shared_coordinator import setup
-from test_charge_current_sweep import profile
 from test_constant_power_planning import power_profile
 
 

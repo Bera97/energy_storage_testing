@@ -9,7 +9,6 @@ import smu
 import experiments.run_live as single
 import experiments.dual_live as dual
 import experiments.dual_instrument_io as instrument_io
-from test_cv_hold_sweep import pair, rig, documents, single_rig
 from experiments.config import validate_config, load_config
 from experiments.sweeps import build_charge_current_sweep_plan, execute_charge_current_sweep
 from experiments.dual_preconditioning import build_dual_plan

@@ -9,7 +9,6 @@ from experiments.dual_instrument_io import DualInstrumentSession
 from experiments.dual_preconditioning import build_dual_plan
 from experiments.power_planning import build_dual_constant_power_sweep_plan
 from experiments.power_shared_transport import SharedPowerSession, SharedPowerTransportError
-from test_charge_current_sweep import profile
 from test_constant_power_planning import power_profile
 from test_power_adapter import VirtualClock
 

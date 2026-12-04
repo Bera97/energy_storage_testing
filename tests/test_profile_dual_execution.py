@@ -11,7 +11,6 @@ from experiments.dual_preconditioning import build_dual_plan
 from experiments.power_planning import build_dual_constant_power_sweep_plan
 from experiments.power_shared_coordinator import run_shared_power_sweep
 from experiments.power_shared_transport import BorrowedPowerChannel, SharedPowerSession
-from test_charge_current_sweep import profile
 from test_constant_power_planning import power_profile
 from test_power_shared_coordinator import ScriptWire, journal
 from test_power_shared_phases import TraceWire

@@ -3,7 +3,7 @@ import csv
 import json
 import shutil
 import pytest
-from test_recorded_power_sweep import context, small
+from test_recorded_power_sweep import small
 from analysis.analyze_power_sweep import analyze_power_sweep, _integrate, _ratio
 from analysis.export_power_sweep import export_power_sweep_analysis, validate_power_sweep_analysis
 from experiments.power_sweep_contract import PowerSweepError, write_json, digest

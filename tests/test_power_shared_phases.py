@@ -10,7 +10,6 @@ from experiments.power_planning import build_dual_constant_power_sweep_plan
 from experiments.power_shared_transport import SharedPowerSession
 from experiments.power_shared_phases import MARKER, validate_borrowed_native_stage
 from experiments.power_sweep_contract import build_sequence, digest, read_json, write_json
-from test_charge_current_sweep import profile
 from test_constant_power_planning import power_profile
 from test_power_shared_transport import Wire
 
