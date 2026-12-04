@@ -28,6 +28,7 @@ from uuid import uuid4
 
 from recording.incremental_csv import IncrementalCSVWriter
 from acquisition.monitored_acquisition import MonitoredResult
+from recording.atomic_replace import replace_with_retry
 
 
 def utc_now():
@@ -215,9 +216,7 @@ class StreamingRun:
         ) as handle:
             handle.write(text)
 
-        temporary.replace(
-            self.directory / "metadata.json"
-        )
+        replace_with_retry(temporary, self.directory / "metadata.json")
         self._document = document
 
     def _require_unfinalized(self):

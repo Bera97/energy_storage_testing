@@ -12,6 +12,7 @@ import json
 import math
 from pathlib import Path
 import time
+from recording.atomic_replace import replace_with_retry
 
 FIELDS = ("host_before_s", "host_after_s", "instrument_timestamp_s",
           "voltage_v", "current_a", "status")
@@ -106,7 +107,7 @@ def _write_json(path, value):
     temporary = path.with_suffix(".tmp")
     with temporary.open("x", encoding="utf-8") as stream:
         stream.write(text)
-    temporary.replace(path)
+    replace_with_retry(temporary, path)
 
 
 def _json(path):

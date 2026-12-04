@@ -6,6 +6,7 @@ No automatic retry, resume, parallel execution, or supply control.
 from copy import deepcopy
 import json
 from experiments.config import _mapping, _number, validate_config
+from recording.atomic_replace import replace_with_retry
 
 def validate_charge_current_sweep(document):
     """Expand one supported sweep axis into validated scalar profiles."""
@@ -270,7 +271,7 @@ def _write_sweep_manifest(directory, document):
     try:
         with temporary.open("x", encoding="utf-8") as handle:
             handle.write(text)
-        temporary.replace(directory / "sweep.json")
+        replace_with_retry(temporary, directory / "sweep.json")
     finally:
         try:
             temporary.unlink(missing_ok=True)

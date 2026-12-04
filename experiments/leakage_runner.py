@@ -21,6 +21,7 @@ import time
 from acquisition.spot_acquisition import MeasurementStatusError
 from experiments.leakage_planning import validate_leakage_test
 from experiments.leakage_ranging import StepDownRanger
+from recording.atomic_replace import replace_with_retry
 
 CSV_NAME = "leakage_samples.csv"
 METADATA_NAME = "leakage_metadata.json"
@@ -72,7 +73,7 @@ def _write_json(path, payload):
         json.dump(payload, handle, indent=2, allow_nan=False)
         handle.flush()
         os.fsync(handle.fileno())
-    os.replace(temporary, path)
+    replace_with_retry(temporary, path)
 
 
 def _sha256(path):

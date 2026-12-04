@@ -28,6 +28,7 @@ from uuid import uuid4
 
 from experiments.preconditioning import build_plan
 from experiments.preconditioning_runner import run_preconditioning
+from recording.atomic_replace import replace_with_retry
 
 
 def _utc_now():
@@ -139,9 +140,7 @@ class PreconditioningExperiment:
             ) as handle:
                 handle.write(text)
 
-            temporary.replace(
-                self.directory / "experiment.json"
-            )
+            replace_with_retry(temporary, self.directory / "experiment.json")
 
         finally:
             try:

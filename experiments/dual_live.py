@@ -16,6 +16,7 @@ from experiments.dual_instrument_io import DualInstrumentSession
 from experiments.dual_phase import DualPhase
 from experiments.dual_preconditioning import build_dual_plan
 from analysis.dual_experiment import check_batch
+from recording.atomic_replace import replace_with_retry
 def require(condition, message):
     if not condition:
         raise ValueError(message)
@@ -25,7 +26,7 @@ def write_manifest(directory, document):
     try:
         with temporary.open("x", encoding="utf-8") as handle:
             handle.write(text)
-        temporary.replace(directory / "dual_experiment.json")
+        replace_with_retry(temporary, directory / "dual_experiment.json")
     finally:
         try:
             temporary.unlink(missing_ok=True)

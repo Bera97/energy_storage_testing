@@ -5,6 +5,7 @@ from pathlib import Path
 from uuid import uuid4
 from experiments.power_planning import build_constant_power_sweep_plan
 from experiments.preconditioning import build_plan
+from recording.atomic_replace import replace_with_retry
 
 MAXIMUM_RECORDS = 100000
 CONTROLLED_PHASES = ("discharge_cp", "discharge_profile")
@@ -66,7 +67,7 @@ def write_json(path, document, *, create=False):
         require(stream.write(text) == len(text), "Short JSON write.")
         stream.flush()
     if not create:
-        temporary.replace(path)
+        replace_with_retry(temporary, path)
 
 
 def digest(path):

@@ -9,6 +9,7 @@ import io
 import json
 from pathlib import Path
 from uuid import uuid4
+from recording.atomic_replace import replace_with_retry
 
 FIELDS = (
     "record_index", "stage", "host_read_started_s", "host_read_finished_s",
@@ -132,7 +133,7 @@ class PowerSimulationRecording:
         temporary = self.directory / f"power_simulation_{uuid4().hex}.tmp"
         with temporary.open("x", encoding="utf-8") as handle:
             _write(handle, text)
-        temporary.replace(self.directory / "power_simulation.json")
+        replace_with_retry(temporary, self.directory / "power_simulation.json")
         self._document = document
 
     def complete(self, outcome):
