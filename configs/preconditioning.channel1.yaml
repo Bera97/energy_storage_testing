@@ -1,6 +1,8 @@
 schema_version: 1
 experiment:
-  # Options: preconditioning | charge_current_sweep | cv_hold_sweep.
+  # Options: preconditioning | charge_current_sweep | cv_hold_sweep | termination_current_factor_sweep |
+  # discharge_current_sweep | constant_power_discharge_sweep | profile_discharge_test |
+  # esr_current_step_test | leakage_current_test.
   type: preconditioning
   name: cell_preconditioning
   cycles: 1
