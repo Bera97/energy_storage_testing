@@ -701,9 +701,7 @@ redistribution between parallel LICs. Raw evidence is never rewritten by export.
 Analysis exports may contain original absolute recording references.
 
 The new example has a REPLACE_ run-name prefix to prevent accidental execution
-through the public CLI. It is for preview and review only. Existing trial
-profiles are NOT enabled or changed by this patch. Keep their physical-test
-history intact. Validate the single small case before larger CV sweeps or dual
+through the public CLI. It is for preview and review only. Every shipped profile states `rest.mode` explicitly; adding the explicit default to older profiles did not change their behavior. Validate the single small case before larger CV sweeps or dual
 physical trials. Existing failed runs are never automatically resumed.
 
 ## Experimental constant-power planning and controller
