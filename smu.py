@@ -248,6 +248,9 @@ def _esr_main(parsed, documents):
     if len(documents) == 2:
         return _unified_esr_dual(parsed, documents)
     document = documents[0]
+
+    if parsed.execute and parsed.analyze is not None and "analysis_directory" not in document["output"]:
+        raise ValueError("Set output.analysis_directory in the ESR profile to use --analyze.")
     def preview():
         print(json.dumps(
             import_module("experiments.esr_planning").build_esr_plan(document),
