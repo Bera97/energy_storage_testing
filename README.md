@@ -4,6 +4,16 @@ Supervised preconditioning experiments using a Keysight B2902B source-measure un
 Run `python -m smu` from the repository root.
 The procedure is charge, rest, discharge, rest, repeated for the configured cycle count.
 
+## Contents
+
+**Getting started:** [One command](#one-command) ? [Safety and scope](#safety-and-scope) ? [Environment](#environment) ? [YAML configuration](#yaml-configuration)
+
+**Procedures:** [Single channel](#single-channel) ? [Two channels on one instrument](#two-channels-on-one-instrument) ? [Recordings and analysis](#recordings-and-analysis) ? [Constant-current discharge sweeps](#constant-current-discharge-sweeps) ? [ESR current-step test](#esr-current-step-test) ? [Leakage-current test](#leakage-current-test) ? [Profile discharge test](#profile-discharge-test)
+
+**Reference:** [Developer commands](#developer-commands) ? [Layout](#layout) ? [Extension points and deferred experiments](#extension-points-and-deferred-experiments) ? [Charging-current sweep planning](#charging-current-sweep-planning) ? [Optional recorded zero-current rest](#optional-recorded-zero-current-rest) ? [Experimental constant-power planning and controller](#experimental-constant-power-planning-and-controller) ? [Constant-power discharge sweeps (experimental)](#constant-power-discharge-sweeps-experimental)
+
+**History:** [Hardware evidence log](#hardware-evidence-log)
+
 ## One command
 
 All folder and file names come from the YAML profile, so one command covers the whole workflow.
@@ -122,6 +132,7 @@ The export is created inside `output.analysis_directory`.
 The analysis parent directory is created automatically; the export
 destination itself must not already exist.
 Whole-experiment analysis requires valid, completed, unchanged evidence.
+
 ## Two channels on one instrument
 Use profiles for channels 1 and 2 with the same exact VISA address,
 different specimen IDs, the same output root, and matching expected serials.
@@ -146,6 +157,7 @@ The existing preview schema still contains legacy planning-only wording,
 including `live_backend_available: false`. This refactor preserves those fields;
 they are not a current inventory of implemented execution backends and do not
 establish hardware readiness.
+
 ## Recordings and analysis
 
 - `output.root_directory` controls the recording root; relative paths depend on the working directory.
@@ -207,15 +219,7 @@ excluded from condition comparisons. On a charge-phase row,
 charging current. Signed charge retains its measurement sign; directional
 energy magnitudes and recorded energy ratios are not independently established
 device efficiency. Recorded spans cover samples, not exact output-enable time.
-Hardware evidence recorded on 2026-11-24:
-`20261124_155335_discharge_current_trial_ch1`, specimen `7&8`, channel 1,
-initial discharge 0.4 A, charging 0.4 A, and one condition each at 0.4 A
-and 0.35 A discharge. All 10 phases completed; saved validation checked five
-active recordings, all discharge endpoints were `voltage_min`, and all three
-stage sessions recorded verified shutdown and successful closure.
-Charge-compliance warnings remain recorded and require phase-aware interpretation.
-This is limited single-channel evidence, not dual-channel qualification or
-independent verification of physical ratings, calibration, or protection.
+
 ## ESR current-step test
 `experiment.type: esr_current_step_test` measures the series resistance (ESR) of one cell or assembly
 with instrument-timed current steps. The channel holds each bias current (positive charges, negative
@@ -261,17 +265,8 @@ Two channels: pass one profile for channel 1 and one for channel 2, for example 
 `esr_rest_5_6_ch2.yaml`. They need the same VISA resource, expected serial and output folders and different
 specimen IDs. The channels run one after the other, channel 1 first, in one shared instrument session. The run
 folder holds `channel_1/`, `channel_2/` and `esr_dual.json`; a failure on channel 1 means channel 2 is not
-started, and analysis exports one folder per channel. The two-channel mode ran on hardware on 2026-12-03 (rest profile, 7&8 on channel 1 and 5&6 on
-channel 2, 8 of 8 bursts each, shutdown verified, analysis valid). The method is not hardware-qualified. Hardware evidence
-recorded on 2026-12-03: `20261203_155437_esr_rest_7_8_ch1`, specimen `7&8`, channel 1. All 8 bursts completed
-with verified shutdown and reproduced the earlier standalone probe within about 1%.
-Two-channel evidence, 2026-12-03: `20261203_164027_esr_rest_7_8_ch1` ran 7&8 on channel 1 and 5&6 on channel 2 in one
-session, 8 of 8 bursts each, shutdown verified, analysis valid. Fitted step results (down/up, mOhm) at 1 ms, 10 ms and
-100 ms: 7&8 135.58/135.88, 172.95/173.70, 185.25/186.04; 5&6 133.39/133.35, 176.25/176.41, 190.00/190.17.
-Between three 7&8 rest runs 20 to 25 minutes apart the fitted ESR moved by 0.3 to 0.7%, first down and then up, so
-treat differences below about 1% as within run-to-run scatter; temperature is not recorded and the cause is
-unconfirmed. On channel 1 the up step reads 0.2 to 0.4% above the down step in the two latest runs; channel 2 shows
-no such offset, and the cause is not established.
+started, and analysis exports one folder per channel. The method is not hardware-qualified; dated bench runs are listed in the Hardware evidence log.
+
 ## Leakage-current test
 `experiment.type: leakage_current_test` holds one channel at a constant voltage (`charge.target_voltage_v`)
 with the charge current as compliance and logs the supply current for at most 72 h. The cell is not cycled:
@@ -297,6 +292,7 @@ A run folder holds `leakage_samples.csv` and `leakage_metadata.json`. Bundled pr
 `leakage_current_bench_check_ch1.yaml`, `leakage_current_test_10min_ch1.yaml`, `leakage_current_test_10min_ch2.yaml`,
 `leakage_current_test_15min_ch1.yaml`, `leakage_current_trial_7_8_ch1.yaml` and `leakage_current_trial_ch2.yaml`.
 Hold voltage and compliance are operator-supplied, not verified safe limits. Physical qualification is not established.
+
 ## Profile discharge test
 `experiment.type: profile_discharge_test` discharges with a stepped current or power profile instead of one
 constant value. The sequence is an initial constant-current discharge, then `experiment.cycles` repetitions of
@@ -316,6 +312,7 @@ and `edge_compensation` default to false. Bundled profiles: `profile_current_tri
 `profile_current_trial_5_6_ch2.yaml`, `profile_power_trial_7_8_ch1.yaml`, `profile_power_trial_5_6_ch2.yaml`,
 `profile_power_edge_7_8_ch1.yaml`, `profile_power_edge_5_6_ch2.yaml`, `profile_power_lead_7_8_ch1.yaml` and
 `profile_power_regular_7_8_ch1.yaml`. Results are not hardware-qualified; host feedback control and timing are unqualified.
+
 ## Developer commands
 ```powershell
 python -m pyflakes smu.py drivers acquisition experiments recording analysis checks tests
@@ -354,6 +351,7 @@ retained by tests. Values duplicating YAML execution settings must agree with
 YAML; conflicting values are rejected.
 `session_close_returned` means the driver's close method returned, not
 independent proof that every underlying resource closed.
+
 ## Layout
 | Path | Responsibility |
 |---|---|
@@ -381,6 +379,7 @@ independent proof that every underlying resource closed.
 | `analysis/` | Offline evidence validation and numerical analysis |
 | `checks/` | Explicit developer diagnostics; not run automatically |
 | `tests/` | Offline regression tests |
+
 ## Extension points and deferred experiments
 Implemented experiment types include preconditioning, charging-current sweeps,
 CV-hold duration sweeps, termination-current-factor sweeps, constant-current
@@ -399,6 +398,7 @@ Keep responsibilities separate:
 Charge termination follows the selected `charge.termination.mode`.
 Protective maximum charge/CV durations remain failure timeouts, not successful
 holding periods.
+
 ## Charging-current sweep planning
 `experiments/sweeps.py` contains sweep validation, expansion, and planning.
 The existing preconditioning planner remains unchanged.
@@ -701,7 +701,6 @@ through the public CLI. It is for preview and review only. Existing trial
 profiles are NOT enabled or changed by this patch. Keep their physical-test
 history intact. Validate the single small case before larger CV sweeps or dual
 physical trials. Existing failed runs are never automatically resumed.
-
 
 ## Experimental constant-power planning and controller
 
@@ -1202,6 +1201,7 @@ The existing planning schema is retained for recording compatibility; public
 preview annotates offline analysis availability without changing canonical plans.
 Public CP hardware --execute remains disabled pending bench envelope/timing
 qualification. No simulation-only gate or other experiment execution path changes.
+
 ## Constant-power discharge sweeps (experimental)
 Use `experiment.type: constant_power_discharge_sweep` with `sweep.power_w` and a
 `power_control` section; see `configs/constant_power_sweep.ch1.example.yaml`.
@@ -1222,3 +1222,33 @@ python -m smu --config PROFILE.yaml --analyze RUN_NAME
   Preserve failed recordings.
 - Results always carry `physical_qualification: false`. Host feedback control and
   timing are not independently qualified.
+
+## Hardware evidence log
+
+Dated bench runs, moved here from the procedure sections and listed newest first. They are limited evidence: none of them qualifies the hardware, the method or physical ratings (see Safety and scope).
+
+### 2026-12-03: ESR current-step test, single and two-channel
+
+The two-channel mode ran on hardware on 2026-12-03 (rest profile, 7&8 on channel 1 and 5&6 on
+channel 2, 8 of 8 bursts each, shutdown verified, analysis valid). The method is not hardware-qualified. Hardware evidence
+recorded on 2026-12-03: `20261203_155437_esr_rest_7_8_ch1`, specimen `7&8`, channel 1. All 8 bursts completed
+with verified shutdown and reproduced the earlier standalone probe within about 1%.
+Two-channel evidence, 2026-12-03: `20261203_164027_esr_rest_7_8_ch1` ran 7&8 on channel 1 and 5&6 on channel 2 in one
+session, 8 of 8 bursts each, shutdown verified, analysis valid. Fitted step results (down/up, mOhm) at 1 ms, 10 ms and
+100 ms: 7&8 135.58/135.88, 172.95/173.70, 185.25/186.04; 5&6 133.39/133.35, 176.25/176.41, 190.00/190.17.
+Between three 7&8 rest runs 20 to 25 minutes apart the fitted ESR moved by 0.3 to 0.7%, first down and then up, so
+treat differences below about 1% as within run-to-run scatter; temperature is not recorded and the cause is
+unconfirmed. On channel 1 the up step reads 0.2 to 0.4% above the down step in the two latest runs; channel 2 shows
+no such offset, and the cause is not established.
+
+### 2026-11-24: Constant-current discharge sweep, specimen `7&8`, channel 1
+
+Hardware evidence recorded on 2026-11-24:
+`20261124_155335_discharge_current_trial_ch1`, specimen `7&8`, channel 1,
+initial discharge 0.4 A, charging 0.4 A, and one condition each at 0.4 A
+and 0.35 A discharge. All 10 phases completed; saved validation checked five
+active recordings, all discharge endpoints were `voltage_min`, and all three
+stage sessions recorded verified shutdown and successful closure.
+Charge-compliance warnings remain recorded and require phase-aware interpretation.
+This is limited single-channel evidence, not dual-channel qualification or
+independent verification of physical ratings, calibration, or protection.
