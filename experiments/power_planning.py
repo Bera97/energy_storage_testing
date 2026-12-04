@@ -1,4 +1,4 @@
-"""Experimental constant-power planning only. No execution or recording API."""
+"""Constant-power sweep planning only. No execution or recording API."""
 from copy import deepcopy
 import json
 from pathlib import Path
@@ -149,7 +149,7 @@ def build_constant_power_sweep_plan(document, *, maximum_records=100000):
         "total_phase_count": 2 + sum(entry["phase_count"] for entry in conditions),
         "conditions": conditions,
         "limitations": [
-            "Experimental planning/controller increment only; execution and analysis are disabled.",
+            "Planning output only; run and analyze through python -m smu --execute / --analyze.",
             "Host setpoint/acquisition integration, physical operating envelope and timing are unqualified.",
             "The current ceiling must allow P/cutoff; this does not guarantee transient tracking.",
             "No output command, connection, recording directory, retry or resume is performed.",

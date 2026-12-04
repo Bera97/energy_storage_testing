@@ -1,6 +1,6 @@
 # Dual-channel timing limits sized to measured hardware timing (run 20261202_093410):
 # CP update cycle ~0.78 s median / 0.90 s max with both channels active, peer stage start ~0.5 s.
-# EXPERIMENTAL PREVIEW ONLY. Live execution/analysis are disabled.
+# Example profile with placeholder specimen and serial: replace them and review every value before --execute.
 # Powers, control windows and inherited ratings are illustrative, not qualified.
 schema_version: 1
 experiment:

@@ -1,7 +1,7 @@
 # Dual-channel timing limits sized to measured hardware timing (run 20261202_093410):
 # CP update cycle ~0.78 s median / 0.90 s max with both channels active, peer stage start ~0.5 s.
 # CP bench profile for channel 2 (specimen 5&6); pair with constant_power_trial_7_8_ch1.yaml.
-# Supervised experimental execution; ratings copied from the channel 1 profile, check them.
+# Supervised execution; ratings copied from the channel 1 profile, check them.
 schema_version: 1
 experiment:
   type: constant_power_discharge_sweep

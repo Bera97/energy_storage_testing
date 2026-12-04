@@ -1,5 +1,5 @@
 """Supervised two-channel constant-power execution for ``python -m smu``.
-Experimental: every result keeps physical_qualification false. Importing this module never
+Every result keeps physical_qualification false. Importing this module never
 connects to hardware; connections happen only inside run_configured_dual_power_sweep.
 The shared engine records native acquisition; run --analyze afterwards to replay and
 validate the recording.

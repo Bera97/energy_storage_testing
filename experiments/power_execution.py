@@ -1,5 +1,5 @@
 """Supervised single-channel constant-power execution for ``python -m smu``.
-Experimental: every result keeps physical_qualification false. Importing this
+Every result keeps physical_qualification false. Importing this
 module never connects to hardware; connections happen only inside
 run_configured_power_sweep, which the public CLI calls for --execute.
 """

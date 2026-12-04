@@ -280,10 +280,10 @@ def _power_main(parsed, documents):
             item["execution_available"] = True
             item["limitations"] = [
                 (
-                    "Supervised experimental single-channel execution via --execute; "
+                    "Supervised single-channel execution via --execute; "
                     "physical qualification is not established."
                     if single_channel else
-                    "Supervised experimental dual-channel execution via --execute; "
+                    "Supervised dual-channel execution via --execute; "
                     "native acquisition and joint timing are not qualified; use --analyze afterwards."
                 ),
                 "Offline --analyze replays recorded evidence; it does not qualify physical hardware.",

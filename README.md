@@ -170,7 +170,7 @@ sweep:
   initial_discharge: true
 ```
 - Profiles: `termination_factor_sweep.ch1.example.yaml`, `termination_factor_sweep.ch2.example.yaml`, `termination_factor_sweep.ch1.trial.yaml`.
-### constant_power_discharge_sweep (experimental)
+### constant_power_discharge_sweep
 Charges at a fixed current, then discharges at constant power instead of constant current, for each power in the list. The host computes the current from the measured voltage, so timing is not hardware-qualified.
 ```yaml
 sweep:
@@ -187,7 +187,7 @@ power_control:
   maximum_tracking_error_s: 3.0
 ```
 - Each power must satisfy `power_w / cutoff_voltage_v <= maximum_current_a`, and a zero cutoff is not supported. The initial preparation is a constant-current discharge from the normal `discharge` section.
-- Execution works for one channel. Two channels are preview and offline analysis only.
+- Runs on one channel, or on both channels of one instrument in one shared session. Offline `--analyze` replays the recorded evidence.
 - Profiles: `constant_power_sweep.ch1.example.yaml`, `constant_power_sweep.ch2.example.yaml`, `constant_power_trial_7_8_ch1.yaml`, `constant_power_trial_5_6_ch2.yaml`.
 ### profile_discharge_test
 Discharges with a stepped current or power profile instead of one value. The sequence is an initial constant-current discharge, then `experiment.cycles` repetitions of charge, rest, profile discharge, rest. The profile repeats until the cutoff voltage or `discharge.maximum_duration_s` ends it.
