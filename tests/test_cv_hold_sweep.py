@@ -224,7 +224,7 @@ def test_repository_duration_examples_have_one_fixed_current_selection(monkeypat
     root = Path(__file__).resolve().parents[1]
     documents = []
     for channel in (1, 2):
-        path = root / f"configs/cv_hold_sweep.ch{channel}.example.yaml"
+        path = root / f"configs/cv_hold_sweep_ch{channel}.yaml"
         document = load_config(path)["config"]
         active = [
             key for key, value in document["charge"]["current"].items()

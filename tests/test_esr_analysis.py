@@ -9,6 +9,7 @@ import smu
 from analysis.esr_analysis import analyze_esr_run, extract_burst
 from esr_simulation import SimSMU
 from experiments.config import load_config
+from profile_variants import esr_path
 ROOT = Path(__file__).resolve().parents[1]
 TS = 100e-6
 N_PRE, N_PULSE, N_POST = 200, 500, 300
@@ -86,7 +87,7 @@ def test_a_folder_that_is_not_a_run_is_refused(tmp_path):
     with pytest.raises(ValueError, match="not a recorded ESR run"):
         analyze_esr_run(tmp_path, tmp_path.parent / "elsewhere")
 def profile_file(folder, *, with_analysis_directory=True):
-    document = load_config(ROOT / "configs" / "esr_interrupt_paired_7_8_ch1.yaml")["config"]
+    document = load_config(esr_path("paired"))["config"]
     document["output"].update(root_directory=str(folder / "runs"), file_name="esr_test",
                               analysis_directory=str(folder / "out"))
     if not with_analysis_directory:

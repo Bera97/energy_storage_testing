@@ -6,16 +6,12 @@ import pytest
 import smu
 from experiments.config import load_config
 from experiments.esr_planning import KIND, build_esr_plan, predicted_shifts, validate_esr_test
+from profile_variants import esr_path
 ROOT = Path(__file__).resolve().parents[1]
-PROFILES = (
-    "esr_rest_7_8_ch1.yaml",
-    "esr_interrupt_discharge_7_8_ch1.yaml",
-    "esr_interrupt_charge_7_8_ch1.yaml",
-    "esr_interrupt_paired_7_8_ch1.yaml",
-)
+PROFILES = ("rest", "discharge", "charge", "paired")
 DELETE = object()
 def load(name):
-    return load_config(ROOT / "configs" / name)["config"]
+    return load_config(esr_path(name))["config"]
 def changed(name, section, key, value):
     document = deepcopy(load(name))
     if value is DELETE:
@@ -33,16 +29,16 @@ def test_bundled_profiles_validate_and_plan(name):
     json.dumps(plan, allow_nan=False)
     assert validate_esr_test(document)["esr"]["total"] == plan["points"]
 def test_rest_profile_matches_the_fast_bench_run():
-    plan = build_esr_plan(load("esr_rest_7_8_ch1.yaml"))
+    plan = build_esr_plan(load("rest"))
     assert (plan["n_pre"], plan["n_pulse"], plan["n_post"]) == (1000, 20000, 1000)
     assert plan["bursts_total"] == 8
     assert plan["ref_ms"] == [0.25, 0.5, 1.0, 10.0, 100.0]
 def test_interrupt_profiles_use_the_measured_drift_model():
-    plan = build_esr_plan(load("esr_interrupt_discharge_7_8_ch1.yaml"))
+    plan = build_esr_plan(load("discharge"))
     assert plan["bursts_total"] == 6 and plan["points"] == 14000
     expected = -0.2 * 20 / 40 - 6 * 0.2 * 22 / 70
     assert plan["predicted_cumulative_voltage_shift_v"] == pytest.approx([expected])
-    shifts = build_esr_plan(load("esr_interrupt_paired_7_8_ch1.yaml"))["predicted_cumulative_voltage_shift_v"]
+    shifts = build_esr_plan(load("paired"))["predicted_cumulative_voltage_shift_v"]
     assert shifts[0] < -0.2 and shifts[1] == pytest.approx(0.0, abs=1e-12)
 def test_predicted_shifts_formula():
     walk = predicted_shifts([{"bias_a": -0.2, "targets_a": [0.0]}], 20.0, 6, 20.0, 2.0, 12.0, 40.0, 70.0)
@@ -65,9 +61,9 @@ def test_predicted_shifts_formula():
 ])
 def test_invalid_settings_are_rejected(section, key, value, match):
     with pytest.raises(ValueError, match=match):
-        build_esr_plan(changed("esr_interrupt_discharge_7_8_ch1.yaml", section, key, value))
+        build_esr_plan(changed("discharge", section, key, value))
 def test_cli_previews_through_the_public_command(capsys):
-    path = str(ROOT / "configs" / "esr_interrupt_paired_7_8_ch1.yaml")
+    path = str(esr_path("paired"))
     assert smu.main(["--config", path]) == 0
     plan = json.loads(capsys.readouterr().out)
     assert plan["experiment_type"] == KIND and plan["bursts_total"] == 4

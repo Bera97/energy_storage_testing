@@ -191,7 +191,7 @@ def test_examples_match_declared_lists():
     root = Path(__file__).resolve().parents[1]
     documents = []
     for channel in (1, 2):
-        doc = load_config(root / f"configs/constant_power_sweep.ch{channel}.example.yaml")["config"]
+        doc = load_config(root / f"configs/constant_power_sweep_ch{channel}.yaml")["config"]
         plan = build_constant_power_sweep_plan(doc)
         expected = [p for p in doc["sweep"]["power_w"] for _ in range(doc["sweep"]["repeats"])]
         assert [c["power_w"] for c in plan["conditions"]] == expected

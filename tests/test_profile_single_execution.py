@@ -15,6 +15,7 @@ from experiments.acquisition_budget import build_acquisition_plan
 from experiments.power_sweep_backend import RecordedPowerSweepBackend
 from experiments.profile_planning import validate_profile_discharge_test
 from experiments.recorded_power_sweep import run_recorded_power_sweep
+from profile_variants import profile_path
 CONFIGS = Path(__file__).resolve().parents[1] / "configs"
 STEPS = ((2, 0.1), (2, 0.0), (2, 0.05))
 READS_BEFORE_CUTOFF = 10
@@ -102,7 +103,7 @@ def test_single_profile_run_applies_steps_replays_analyzes_and_exports(context, 
     assert exported["state"] == "completed"
     assert validate_power_sweep_analysis(tmp_path / "analysis")["valid"] is True
 def test_cli_single_profile_execution_dispatches_to_the_single_runner():
-    args = ["--config", str(CONFIGS / "profile_current_trial_7_8_ch1.yaml"), "--execute"]
+    args = ["--config", str(profile_path("current", 1)), "--execute"]
     with mock.patch("experiments.power_execution.run_configured_power_sweep", return_value=0) as launcher:
         assert smu.main(args) == 0
     assert launcher.call_count == 1

@@ -4,6 +4,7 @@ import pathlib
 import pytest
 from experiments.constant_power import PowerSample
 from experiments.profile_control import ProfileController, ProfileLimits
+from profile_variants import profile_variant
 CONFIGS = pathlib.Path(__file__).resolve().parents[1] / "configs"
 def limits(kind="power", steps=((100, 0.4),), **changes):
     values = dict(power_w=0.8, cutoff_voltage_v=3.4, minimum_voltage_v=2.19, maximum_voltage_v=3.81,
@@ -71,15 +72,14 @@ def test_flags_do_not_change_current_profiles():
     flagged = limits("current", steps, voltage_lead=True, regular_updates=True)
     assert plain == [d.to_dict() for d in drive(ProfileController(flagged), 8, falling(0.01))]
 def _document(name):
-    yaml = pytest.importorskip("yaml")
-    return yaml.safe_load((CONFIGS / name).read_text(encoding="utf-8"))
+    return profile_variant(name)
 def test_planning_passes_the_flags_through_and_rejects_non_booleans():
     from experiments.profile_planning import validate_profile_discharge_test
-    plain = validate_profile_discharge_test(_document("profile_power_trial_7_8_ch1.yaml"))["profile_limits"]
-    flagged = validate_profile_discharge_test(_document("profile_power_regular_7_8_ch1.yaml"))["profile_limits"]
+    plain = validate_profile_discharge_test(_document("power"))["profile_limits"]
+    flagged = validate_profile_discharge_test(_document("regular"))["profile_limits"]
     assert (plain["voltage_lead"], plain["regular_updates"]) == (False, False)
     assert (flagged["voltage_lead"], flagged["regular_updates"]) == (True, True)
-    bad = _document("profile_power_regular_7_8_ch1.yaml")
+    bad = _document("regular")
     bad["profile_control"]["regular_updates"] = "yes"
     with pytest.raises(ValueError):
         validate_profile_discharge_test(bad)

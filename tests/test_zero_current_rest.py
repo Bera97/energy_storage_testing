@@ -254,7 +254,8 @@ def test_defaults_and_preview_never_construct_instruments(monkeypatch):
         pytest.fail("Offline planning tried instrument construction.")
     monkeypatch.setattr("experiments.run_live._new_smu", forbidden)
     monkeypatch.setattr("experiments.dual_instrument_io._new_smu", forbidden)
-    doc = load_config("configs/cv_hold.parallel.lic.test_run.yaml")["config"]
+    doc = load_config("configs/cv_hold_sweep_ch1.yaml")["config"]
+    doc["charge"]["termination"]["hold_time_s"] = list((15,))
     before = deepcopy(doc)
     ordinary = build_charge_current_sweep_plan(doc)
     assert "rest_mode" not in ordinary["initial_discharge"]["phases"][1]

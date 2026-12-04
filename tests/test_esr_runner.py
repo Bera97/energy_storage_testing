@@ -31,7 +31,7 @@ class Interrupted(Sim):
 def model(ms):
     return 0.010 + 0.005 * (1 - math.exp(-ms * 1e-3 / 0.02))
 def sim_document(**esr):
-    document = deepcopy(load_config(ROOT / "configs" / "esr_rest_7_8_ch1.yaml")["config"])
+    document = deepcopy(load_config(ROOT / "configs" / "esr_ch1.yaml")["config"])
     document["esr"] = {**ESR, **esr}
     return document
 def recording(cls, made):

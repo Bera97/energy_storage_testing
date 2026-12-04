@@ -152,10 +152,10 @@ def test_preview_dual(recorded, extra):
 
 
 def test_preview_repository_profiles():
-    one = cli("--config", "configs/preconditioning.channel1.yaml")
+    one = cli("--config", "configs/preconditioning_ch1.yaml")
     two = cli(
-        "--config", "configs/preconditioning.channel1.yaml",
-        "--config", "configs/preconditioning.channel2.yaml",
+        "--config", "configs/preconditioning_ch1.yaml",
+        "--config", "configs/preconditioning_ch2.yaml",
     )
     assert one.returncode == 0, one.stderr
     assert two.returncode == 0, two.stderr

@@ -222,7 +222,7 @@ def test_repository_factor_examples_preview_only(monkeypatch):
     root = Path(__file__).resolve().parents[1]
     profiles = []
     for channel in (1, 2):
-        document = load_config(root / f"configs/termination_factor_sweep.ch{channel}.example.yaml")["config"]
+        document = load_config(root / f"configs/termination_factor_sweep_ch{channel}.yaml")["config"]
         plan = build_charge_current_sweep_plan(document)
         assert [
             c["termination_current_factor"] for c in plan["conditions"]

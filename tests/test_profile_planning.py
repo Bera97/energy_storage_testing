@@ -9,11 +9,12 @@ from experiments.power_planning import (
     build_constant_power_sweep_plan, build_dual_constant_power_sweep_plan,
 )
 from experiments.profile_control import ProfileLimits
+from profile_variants import profile_path
 CONFIGS = Path(__file__).resolve().parents[1] / "configs"
-CURRENT_CH1 = CONFIGS / "profile_current_trial_7_8_ch1.yaml"
-CURRENT_CH2 = CONFIGS / "profile_current_trial_5_6_ch2.yaml"
-POWER_CH1 = CONFIGS / "profile_power_trial_7_8_ch1.yaml"
-CP_CH1 = CONFIGS / "constant_power_trial_7_8_ch1.yaml"
+CURRENT_CH1 = profile_path("current", 1)
+CURRENT_CH2 = profile_path("current", 2)
+POWER_CH1 = profile_path("power", 1)
+CP_CH1 = CONFIGS / "constant_power_sweep_ch1.yaml"
 def document(path):
     return yaml.safe_load(Path(path).read_text(encoding="utf-8"))
 @pytest.mark.parametrize("path", [CURRENT_CH1, CURRENT_CH2, POWER_CH1])

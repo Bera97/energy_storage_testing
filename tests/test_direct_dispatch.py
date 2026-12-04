@@ -65,7 +65,7 @@ def _public_profiles(tmp_path, channel_count):
     for channel in range(1, channel_count + 1):
         source = (
             repository / "configs"
-            / f"preconditioning.channel{channel}.yaml"
+            / f"preconditioning_ch{channel}.yaml"
         )
         document = deepcopy(
             yaml.safe_load(source.read_text(encoding="utf-8"))

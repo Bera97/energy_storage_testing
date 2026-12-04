@@ -3,7 +3,7 @@ from pathlib import Path
 import yaml
 import experiments.esr_execution as esr_execution
 import smu
-PROFILE = Path(__file__).resolve().parents[1] / "configs" / "esr_rest_7_8_ch1.yaml"
+PROFILE = Path(__file__).resolve().parents[1] / "configs" / "esr_ch1.yaml"
 def write_profile(tmp_path, *, analysis_directory):
     document = yaml.safe_load(PROFILE.read_text(encoding="utf-8"))
     document["output"]["root_directory"] = str(tmp_path / "runs")

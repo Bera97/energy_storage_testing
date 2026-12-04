@@ -11,7 +11,7 @@ from experiments.sweeps import build_charge_current_sweep_plan
 def profile(tmp_path):
     repository = Path(__file__).resolve().parents[1]
     document = yaml.safe_load(
-        (repository / "configs/preconditioning.parallel.lic.test_run.yaml")
+        (repository / "configs/preconditioning_ch1.yaml")
         .read_text(encoding="utf-8")
     )
     document.pop("execution", None)

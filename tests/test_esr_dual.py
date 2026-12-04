@@ -12,9 +12,10 @@ from experiments.config import load_config
 from experiments.esr_dual_execution import run_configured_dual_esr
 from experiments.esr_planning import build_dual_esr_plan, validate_dual_esr
 from test_esr_runner import Sim, recording, sim_document
+from profile_variants import esr_path
 ROOT = Path(__file__).resolve().parents[1]
 NAME = "20261203_120000_esr_dual"
-KINDS = ("rest", "interrupt_discharge", "interrupt_charge", "interrupt_paired")
+KINDS = ("rest", "discharge", "charge", "paired")
 class DualSim(Sim):
     def __init__(self, resource):
         super().__init__(resource)
@@ -57,8 +58,8 @@ def pair(tmp_path):
     first, second = sim_document(), sim_document()
     second["instrument"]["channel"] = 2
     second["dut"]["specimen_id"] = "5&6"
-    second["experiment"]["name"] = "esr_rest_5_6_ch2"
-    second["output"]["file_name"] = "esr_rest_5_6_ch2"
+    second["experiment"]["name"] = "esr_ch2"
+    second["output"]["file_name"] = "esr_ch2"
     for document in (first, second):
         document["output"].update(root_directory=str(tmp_path / "runs"), analysis_directory=str(tmp_path / "out"))
     return first, second
@@ -75,11 +76,11 @@ def profile_files(tmp_path):
         path.write_text(yaml.safe_dump(document, sort_keys=False), encoding="utf-8")
         paths.append(str(path))
     return paths
-def load(name):
-    return load_config(ROOT / "configs" / name)["config"]
+def load(kind, channel):
+    return load_config(esr_path(kind, channel))["config"]
 @pytest.mark.parametrize("kind", KINDS)
 def test_bundled_channel_pairs_plan(kind):
-    plan = build_dual_esr_plan([load(f"esr_{kind}_5_6_ch2.yaml"), load(f"esr_{kind}_7_8_ch1.yaml")])
+    plan = build_dual_esr_plan([load(kind, 2), load(kind, 1)])
     assert plan["dual"] is True and [item["channel"] for item in plan["channels"]] == [1, 2]
     assert plan["bursts_total"] == sum(item["bursts_total"] for item in plan["channels"])
     json.dumps(plan, allow_nan=False)
@@ -161,7 +162,7 @@ def test_cli_previews_and_dispatches_two_profiles(tmp_path, capsys, monkeypatch)
     monkeypatch.setattr(esr_dual_execution, "run_configured_dual_esr",
                         lambda documents, run_name: seen.append((documents[0]["instrument"]["channel"], run_name)) or 0)
     assert smu.main(["--config", second, "--config", first, "--execute"]) == 0
-    assert seen[0][0] == 1 and re.fullmatch(r"\d{8}_\d{6}_esr_rest_7_8_ch1", seen[0][1])
+    assert seen[0][0] == 1 and re.fullmatch(r"\d{8}_\d{6}_esr_ch1", seen[0][1])
 def test_cli_failed_run_skips_analysis(tmp_path, monkeypatch, capsys):
     first, second = profile_files(tmp_path)
     monkeypatch.setattr(esr_dual_execution, "run_configured_dual_esr", lambda documents, run_name: 1)

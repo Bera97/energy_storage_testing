@@ -81,7 +81,7 @@ def test_original_public_command_uses_profile_without_execution_section(
     import yaml
     import experiments.run_live as single
     repository = Path(__file__).resolve().parents[1]
-    source = repository / "configs/preconditioning.parallel.lic.test_run.yaml"
+    source = repository / "configs/preconditioning_ch1.yaml"
     document = yaml.safe_load(source.read_text(encoding="utf-8"))
     document.pop("execution", None)
     document["output"]["root_directory"] = str(tmp_path / "runs")

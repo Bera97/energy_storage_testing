@@ -314,7 +314,7 @@ def test_repository_examples_follow_declared_lists_and_preserve_preparation():
     root = Path(__file__).resolve().parents[1]
     profiles = []
     for channel in (1, 2):
-        profile = load_config(root / f"configs/discharge_current_sweep.ch{channel}.example.yaml")["config"]
+        profile = load_config(root / f"configs/discharge_current_sweep_ch{channel}.yaml")["config"]
         plan = build_charge_current_sweep_plan(profile)
         expected = [v for v in profile["sweep"]["discharge_current_a"] for _ in range(profile["sweep"]["repeats"])]
         assert [c["discharge_current_a"] for c in plan["conditions"]] == pytest.approx(expected)

@@ -3,6 +3,7 @@ import pathlib
 import pytest
 from experiments.constant_power import PowerSample
 from experiments.profile_control import ProfileController, ProfileLimits
+from profile_variants import profile_variant
 CONFIGS = pathlib.Path(__file__).resolve().parents[1] / "configs"
 def limits(steps=((2, 0.4), (2, 0.0)), **changes):
     values = dict(power_w=0.8, cutoff_voltage_v=3.4, minimum_voltage_v=2.19, maximum_voltage_v=3.81,
@@ -52,9 +53,8 @@ def test_flag_defaults_validates_and_planning_passes_it_through():
     assert limits().edge_compensation is False
     with pytest.raises(ValueError):
         limits(edge_compensation=1)
-    yaml = pytest.importorskip("yaml")
     from experiments.profile_planning import validate_profile_discharge_test
-    document = yaml.safe_load((CONFIGS / "profile_power_edge_7_8_ch1.yaml").read_text(encoding="utf-8"))
+    document = profile_variant("edge")
     assert validate_profile_discharge_test(document)["profile_limits"]["edge_compensation"] is True
     document["profile_control"]["edge_compensation"] = "yes"
     with pytest.raises(ValueError):

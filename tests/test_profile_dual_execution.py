@@ -14,6 +14,7 @@ from experiments.power_shared_transport import BorrowedPowerChannel, SharedPower
 from test_constant_power_planning import power_profile
 from test_power_shared_coordinator import ScriptWire, journal
 from test_power_shared_phases import TraceWire
+from profile_variants import profile_path
 CONFIGS = Path(__file__).resolve().parents[1] / "configs"
 STEPS = ((1, 0.1), (1, 0.0), (1, 0.05))
 def to_profile(document, steps, kind="current"):
@@ -111,8 +112,8 @@ def test_dual_planner_rejects_mixing_cp_and_profile_documents(profile):
     with pytest.raises(ValueError, match="experiment type"):
         build_dual_constant_power_sweep_plan([cp, other])
 def test_cli_dual_profile_execution_dispatches_to_the_dual_runner():
-    args = ["--config", str(CONFIGS / "profile_current_trial_7_8_ch1.yaml"),
-            "--config", str(CONFIGS / "profile_current_trial_5_6_ch2.yaml"), "--execute"]
+    args = ["--config", str(profile_path("current", 1)),
+            "--config", str(profile_path("current", 2)), "--execute"]
     with mock.patch("experiments.power_dual_execution.run_configured_dual_power_sweep",
                     return_value=0) as launcher:
         assert smu.main(args) == 0

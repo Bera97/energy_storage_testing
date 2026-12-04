@@ -3,7 +3,7 @@ Supervised bench software for testing energy storage cells (lithium-ion capacito
 This is experimental bench software, not a charger or a protection system, and nothing here is hardware-qualified. Check the cell datasheet, polarity, wiring and limits before you run anything with `--execute`, and stay at the bench while it runs.
 What is in the repository:
 - `smu.py`: the command line (`python -m smu`).
-- `configs/`: ready YAML profiles for the cells on the bench; copy one and adapt it.
+- `configs/`: one template profile per experiment type and channel: `<test>_ch1.yaml` for specimen 7&8 on channel 1 and `<test>_ch2.yaml` for specimen 5&6 on channel 2. Copy one and adapt it.
 - `experiments/`: planning and control of each experiment type.
 - `drivers/`: SMU communication (VISA/SCPI).
 - `acquisition/`: sampling and live monitoring.
@@ -20,15 +20,15 @@ For a fresh environment (Python 3.11 or newer): `python -m venv .SMUvenv`, activ
 ## Commands
 ```powershell
 # Preview: validate the profile and print the plan. No hardware. This is the default.
-python -m smu --config .\configs\preconditioning.channel1.yaml --preview
+python -m smu --config .\configs\preconditioning_ch1.yaml --preview
 # Run on hardware
-python -m smu --config .\configs\preconditioning.channel1.yaml --execute
+python -m smu --config .\configs\preconditioning_ch1.yaml --execute
 # Run on hardware, then analyze the finished run
-python -m smu --config .\configs\preconditioning.channel1.yaml --execute --analyze
+python -m smu --config .\configs\preconditioning_ch1.yaml --execute --analyze
 # Analyze an existing run (pass the run folder name inside output.root_directory)
-python -m smu --config .\configs\preconditioning.channel1.yaml --analyze 20261110_2230_channel1
+python -m smu --config .\configs\preconditioning_ch1.yaml --analyze 20261110_2230_channel1
 # Two channels of one instrument: pass both profiles
-python -m smu --config .\configs\preconditioning.channel1.yaml --config .\configs\preconditioning.channel2.yaml --execute --analyze
+python -m smu --config .\configs\preconditioning_ch1.yaml --config .\configs\preconditioning_ch2.yaml --execute --analyze
 # Development
 python -m pyflakes smu.py drivers acquisition experiments recording analysis checks tests
 python -m pytest tests -q
@@ -102,7 +102,7 @@ discharge:
 output:
   root_directory: runs
   analysis_directory: analysis_outputs
-  file_name: esr_rest_7_8_ch1  # run folder = <timestamp>_<file_name>
+  file_name: esr_ch1  # run folder = <timestamp>_<file_name>
 ```
 After these come six type-specific sections: `sweep`, `esr`, `leakage`, `profile`, `profile_control` and `power_control`. The sections the experiment type uses are active; the others are commented out with example values. To change the experiment type, set `experiment.type`, comment out the old type's section and uncomment the new one.
 Things worth knowing:
@@ -115,7 +115,7 @@ Things worth knowing:
 Each experiment type is selected by `experiment.type`. Below, only the parts that differ are shown; everything else is the common profile above.
 ### preconditioning
 Plain cycling: charge, rest, discharge, rest, repeated `experiment.cycles` times. Use it to condition a cell or as a baseline. No type-specific section; the whole experiment is set by `charge`, `rest`, `discharge` and `experiment.cycles`.
-- Profiles: `preconditioning.channel1.yaml`, `preconditioning.channel2.yaml`, `preconditioning.template.yaml`, `preconditioning.test_run.yaml`, `preconditioning.lic.test_run.yaml`, `preconditioning.parallel.lic.test_run.yaml` and `zero_current_rest.example.yaml` (an example with `rest.mode: zero_current_logging`).
+- Profiles: `preconditioning_ch1.yaml` (channel 1, specimen 7&8) and `preconditioning_ch2.yaml` (channel 2, specimen 5&6).
 - Output: one recording per phase (`metadata.json`, `measurements.csv`, `COMPLETE`). Analysis writes per-phase exports plus `summary.json`, `summary.csv` and `ANALYSIS_COMPLETE`.
 ### charge_current_sweep
 Repeats the same cycles at several charge currents to compare them.
@@ -128,7 +128,7 @@ sweep:
 - One initial discharge plus rest runs once before the first condition. Then each current runs its full cycles, with repeats grouped under each current.
 - The CV termination current is a fraction of the configured charge current, so the stop threshold changes with it.
 - Analysis adds `cycle_comparison.csv` and `current_summary.csv`.
-- Profiles: `charge_current_sweep.example.yaml`, `charge_current_sweep.ch1.yaml`, `charge_current_sweep.ch2.yaml`.
+- Profiles: `charge_current_sweep_ch1.yaml` (channel 1, specimen 7&8) and `charge_current_sweep_ch2.yaml` (channel 2, specimen 5&6).
 ### discharge_current_sweep
 Same idea for the discharge current; charging stays fixed.
 ```yaml
@@ -139,7 +139,7 @@ sweep:
 ```
 - `discharge.current` sets only the initial preparation discharge; the sweep list sets the conditions.
 - Analysis adds `discharge_current_summary.csv`.
-- Profiles: `discharge_current_sweep.ch1.example.yaml`, `discharge_current_sweep.ch2.example.yaml`, `discharge_current_sweep.ch1.trial.yaml`.
+- Profiles: `discharge_current_sweep_ch1.yaml` (channel 1, specimen 7&8) and `discharge_current_sweep_ch2.yaml` (channel 2, specimen 5&6).
 ### cv_hold_sweep
 Compares how long the cell is held in constant voltage. The durations are a list in the termination block, not in `sweep`.
 ```yaml
@@ -155,7 +155,7 @@ sweep:
 ```
 - Every duration must be shorter than `maximum_cv_duration_s`. The charge current stays fixed.
 - Analysis adds `hold_time_summary.csv`.
-- Profiles: `cv_hold_sweep.ch1.example.yaml`, `cv_hold_sweep.ch2.example.yaml`, `cv_hold.*.yaml`.
+- Profiles: `cv_hold_sweep_ch1.yaml` (channel 1, specimen 7&8) and `cv_hold_sweep_ch2.yaml` (channel 2, specimen 5&6).
 ### termination_current_factor_sweep
 Compares different CV stop thresholds. The factors are a list in the termination block.
 ```yaml
@@ -169,7 +169,7 @@ sweep:
   repeats: 1
   initial_discharge: true
 ```
-- Profiles: `termination_factor_sweep.ch1.example.yaml`, `termination_factor_sweep.ch2.example.yaml`, `termination_factor_sweep.ch1.trial.yaml`.
+- Profiles: `termination_factor_sweep_ch1.yaml` (channel 1, specimen 7&8) and `termination_factor_sweep_ch2.yaml` (channel 2, specimen 5&6).
 ### constant_power_discharge_sweep
 Charges at a fixed current, then discharges at constant power instead of constant current, for each power in the list. The host computes the current from the measured voltage, so timing is not hardware-qualified.
 ```yaml
@@ -188,7 +188,7 @@ power_control:
 ```
 - Each power must satisfy `power_w / cutoff_voltage_v <= maximum_current_a`, and a zero cutoff is not supported. The initial preparation is a constant-current discharge from the normal `discharge` section.
 - Runs on one channel, or on both channels of one instrument in one shared session. Offline `--analyze` replays the recorded evidence.
-- Profiles: `constant_power_sweep.ch1.example.yaml`, `constant_power_sweep.ch2.example.yaml`, `constant_power_trial_7_8_ch1.yaml`, `constant_power_trial_5_6_ch2.yaml`.
+- Profiles: `constant_power_sweep_ch1.yaml` (channel 1, specimen 7&8) and `constant_power_sweep_ch2.yaml` (channel 2, specimen 5&6).
 ### profile_discharge_test
 Discharges with a stepped current or power profile instead of one value. The sequence is an initial constant-current discharge, then `experiment.cycles` repetitions of charge, rest, profile discharge, rest. The profile repeats until the cutoff voltage or `discharge.maximum_duration_s` ends it.
 ```yaml
@@ -215,7 +215,7 @@ profile_control:
   edge_compensation: false     # optional, default false
 ```
 - At least one step must discharge.
-- Profiles: `profile_current_trial_7_8_ch1.yaml`, `profile_current_trial_5_6_ch2.yaml`, `profile_power_trial_7_8_ch1.yaml`, `profile_power_trial_5_6_ch2.yaml`, `profile_power_edge_7_8_ch1.yaml`, `profile_power_edge_5_6_ch2.yaml`, `profile_power_lead_7_8_ch1.yaml`, `profile_power_regular_7_8_ch1.yaml`.
+- Profiles: `profile_discharge_ch1.yaml` (channel 1, specimen 7&8) and `profile_discharge_ch2.yaml` (channel 2, specimen 5&6). The current, lead, regular and edge variants are listed in the comment at the top of the profile.
 ### esr_current_step_test
 Measures the series resistance (ESR) of a cell or assembly with instrument-timed current steps. The channel holds a bias current (positive charges, negative discharges), then the SMU transient system outputs a short step and samples voltage, current and time with one timer. Resistance is read at fixed reference times after the step, so always quote the reference time. The common `charge`, `rest` and `discharge` sections are required by the schema but ignored.
 ```yaml
@@ -239,7 +239,7 @@ esr:
 - Output: `esr_bursts.csv` (raw samples), `esr_monitor.csv` (holds), `esr_metadata.json`, `esr_summary.csv` and `COMPLETE`. Analysis writes `esr_summary.csv`, `esr_by_bias.csv`, `esr_fit.csv` and `ANALYSIS_COMPLETE`, and refuses a profile that differs from the one recorded in the run. Beyond about 100 ms use `esr_fit.csv`, because the summary values include a ramp term while current still flows.
 - ESR depends on state of charge. Compare charge and discharge at the same rest voltage, not the same terminal voltage.
 - Two channels run one after the other, channel 1 first, in one shared session. The run folder holds `channel_1/`, `channel_2/` and `esr_dual.json`.
-- Profiles: `esr_rest_7_8_ch1.yaml` (steps from rest), `esr_interrupt_discharge_7_8_ch1.yaml`, `esr_interrupt_charge_7_8_ch1.yaml`, `esr_interrupt_paired_7_8_ch1.yaml`, plus the `*_5_6_ch2.yaml` versions for channel 2.
+- Profiles: `esr_ch1.yaml` (channel 1, specimen 7&8) and `esr_ch2.yaml` (channel 2, specimen 5&6). The interruption variants are listed in the comment at the top of the profile.
 ### leakage_current_test
 Holds one channel at a constant voltage and logs the supply current for up to 72 h. The hold voltage is `charge.target_voltage_v` and the charge current is the compliance limit. Set the hold voltage close to the cell's present voltage to avoid a large initial current. The cell is not cycled, so `experiment.cycles` must be 1, and the `rest` and `discharge` sections are ignored. The initial charge-up transient is part of the data, so interpret only the late-time current.
 ```yaml
@@ -258,4 +258,4 @@ leakage:
 ```
 - Each `interval_s` must be at least `acquisition.interval_s`, and the whole schedule may hold at most 1,000,000 records.
 - Output: `leakage_samples.csv` and `leakage_metadata.json`. With two profiles the run folder holds `channel_1/` and `channel_2/`.
-- Profiles: `leakage_current_bench_check_ch1.yaml`, `leakage_current_test_10min_ch1.yaml`, `leakage_current_test_10min_ch2.yaml`, `leakage_current_test_15min_ch1.yaml`, `leakage_current_trial_7_8_ch1.yaml`, `leakage_current_trial_ch2.yaml`.
+- Profiles: `leakage_ch1.yaml` (channel 1, specimen 7&8) and `leakage_ch2.yaml` (channel 2, specimen 5&6). The 72 h variant is listed in the comment at the top of the profile.

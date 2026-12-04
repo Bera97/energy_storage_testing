@@ -1,13 +1,13 @@
 """Leakage-current planning: schedule, budget, validation and read-only preview."""
 from copy import deepcopy
 import json
-from pathlib import Path
 import pytest
 import yaml
 import smu
 import test_charge_current_sweep
 from experiments.config import load_config, validate_config
 from experiments.leakage_planning import build_leakage_plan, sample_times
+from profile_variants import leakage_path
 profile = test_charge_current_sweep.profile
 SCHEDULE = [
     {"until_s": 900, "interval_s": 0.25},
@@ -124,8 +124,7 @@ def test_dual_leakage_preview_lists_both_channels(profile, tmp_path, capsys):
     assert [item["channel"] for item in out["channels"]] == [1, 2]
     assert out["will_connect"] is False
 def test_example_profile_matches_requested_schedule():
-    root = Path(__file__).resolve().parents[1]
-    doc = load_config(root / "configs/leakage_current_trial_7_8_ch1.yaml")["config"]
+    doc = load_config(leakage_path("long"))["config"]
     plan = build_leakage_plan(doc)
     assert plan["schedule"]["total_sample_count"] == 518401
     assert plan["maximum_duration_s"] == 259200
