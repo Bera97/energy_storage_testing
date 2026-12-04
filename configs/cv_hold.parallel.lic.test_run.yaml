@@ -52,6 +52,7 @@ charge:
 rest:
   after_charge_s: 5
   after_discharge_s: 30
+  mode: outputs_off
 discharge:
   mode: constant_current
   current:

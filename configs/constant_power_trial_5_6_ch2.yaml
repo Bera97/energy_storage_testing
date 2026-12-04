@@ -59,7 +59,7 @@ discharge:
 output:
   root_directory: runs
   analysis_directory: analysis_outputs
-  file_name: constant_power_trial_7_8_ch1
+  file_name: constant_power_trial_5_6_ch2
 sweep:
   power_w:
   - 1.0

@@ -58,7 +58,7 @@ discharge:
 output:
   root_directory: runs
   analysis_directory: analysis_outputs
-  file_name: leakage_current_trial_7_8_ch1
+  file_name: leakage_current_trial_5_6_ch2
 execution:
   expected_serial: MY61391173
   maximum_voltage_v: 3.81
@@ -69,6 +69,7 @@ leakage:
     - {until_s: 259200, interval_s: 0.5}
   early_stop:
     enabled: false
+  report_times_s: [3600, 36000, 86400, 172800, 259200]
   final_window_s: 1800
   maximum_consecutive_read_failures: 2
   range_control:

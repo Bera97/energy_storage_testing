@@ -78,6 +78,7 @@ profile_control:
   zero_current_tolerance_a: 0.002
   voltage_lead: true
   regular_updates: true
+  edge_compensation: false
 execution:
   expected_serial: MY61391173
   maximum_voltage_v: 3.81

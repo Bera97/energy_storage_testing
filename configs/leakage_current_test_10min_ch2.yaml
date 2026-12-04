@@ -58,7 +58,7 @@ discharge:
 output:
   root_directory: runs
   analysis_directory: analysis_outputs
-  file_name: leakage_test_10min_7_8_ch1
+  file_name: leakage_test_10min_5_6_ch2
 execution:
   expected_serial: MY61391173
   maximum_voltage_v: 3.81

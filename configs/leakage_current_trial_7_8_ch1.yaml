@@ -69,6 +69,7 @@ leakage:
     - {until_s: 259200, interval_s: 0.5}
   early_stop:
     enabled: false
+  report_times_s: [3600, 36000, 86400, 172800, 259200]
   final_window_s: 1800
   maximum_consecutive_read_failures: 2
   range_control:

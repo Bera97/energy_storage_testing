@@ -76,6 +76,9 @@ profile_control:
   startup_grace_s: 2.0
   maximum_tracking_error_s: 3.0
   zero_current_tolerance_a: 0.002
+  voltage_lead: false
+  regular_updates: false
+  edge_compensation: false
 execution:
   expected_serial: MY61391173
   maximum_voltage_v: 3.81
