@@ -479,7 +479,7 @@ table (`current_summary.csv` for charging-current sweeps) into
 `output.analysis_directory`; a sweep that did not complete is refused. Individual condition folders remain ordinary
 preconditioning recordings; the initial discharge requires explicit
 preparation-scope validation. Do not modify recordings during validation.
-### Combined charging-current sweep analysis ? current support
+### Combined charging-current sweep analysis — current support
 This section supersedes earlier notes that sweep analysis is unsupported.
 ```powershell
 python -m smu --config YOUR_REVIEWED_SWEEP_PROFILE.yaml --execute --analyze
