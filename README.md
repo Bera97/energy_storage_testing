@@ -227,7 +227,7 @@ discharges), then the SMU transient system outputs a short step and samples volt
 with the same timer. Resistance is extracted at fixed reference times after the step, so always quote
 the reference time: the 7&8 assembly reads about 99 mOhm at 0.25 ms and about 270 mOhm at 5 s of recovery.
 All settings live in the profile's `esr:` section; the shared `charge`, `rest` and `discharge` sections
-are required by the schema and ignored. `execution` is required.
+are required by the schema and ignored. `execution` is optional; it defaults from the VISA serial and the DUT ratings.
 ```powershell
 python -m smu --config .\configs\esr_rest_7_8_ch1.yaml --preview
 python -m smu --config .\configs\esr_rest_7_8_ch1.yaml --execute --analyze

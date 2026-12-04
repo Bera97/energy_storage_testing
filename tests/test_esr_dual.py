@@ -88,7 +88,7 @@ def test_bundled_channel_pairs_plan(kind):
     (lambda a, b: b["dut"].update(specimen_id="7&8"), "different, non-placeholder"),
     (lambda a, b: b["instrument"].update(visa_address="USB0::0x2A8D::0x9201::OTHER::0::INSTR"),
      "same VISA resource"),
-    (lambda a, b: b["execution"].update(expected_serial="OTHER"), "same expected serial"),
+    (lambda a, b: b.update(execution={"expected_serial": "OTHER", "maximum_voltage_v": 3.81, "maximum_current_a": 0.4}), "same expected serial"),
     (lambda a, b: b["output"].update(root_directory="elsewhere"), "same output"),
     (lambda a, b: b["experiment"].update(type="preconditioning"), "experiment.type"),
 ])

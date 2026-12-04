@@ -7,6 +7,7 @@ from copy import deepcopy
 import json
 import math
 from pathlib import Path
+from experiments.settings import settings_for
 KIND = "esr_current_step_test"
 SCHEMA = 1
 MAX_POINTS = 100000
@@ -53,7 +54,7 @@ def _parse(document):
     from experiments.config import _mapping, _number, validate_config
     _mapping(document, "config", required=(
         "schema_version", "experiment", "dut", "instrument", "acquisition",
-        "charge", "rest", "discharge", "output", "execution", "esr"))
+        "charge", "rest", "discharge", "output", "esr"), optional=("execution",))
     experiment = _mapping(document["experiment"], "experiment", required=("type", "name", "cycles"))
     if experiment["type"] != KIND:
         raise ValueError(f"Expected experiment.type={KIND}.")
@@ -66,14 +67,16 @@ def _parse(document):
     config = validate_config(base)["config"]
     dut = config["dut"]
     ratings = dut["ratings"]
-    execution = config["execution"]
+    execution = settings_for(config)
     capacitance = dut.get("nominal_capacitance_f")
     if capacitance is None:
         raise ValueError("dut.nominal_capacitance_f is required for an ESR test.")
     capacitance = _number(capacitance, "dut.nominal_capacitance_f")
     for key in ("expected_serial", "maximum_voltage_v", "maximum_current_a"):
-        if key not in execution:
-            raise ValueError(f"execution.{key} is required for an ESR test.")
+        if execution.get(key) is None:
+            raise ValueError(
+                f"execution.{key} is required for an ESR test: "
+                "set it, or use a concrete USB visa_address and DUT ratings.")
     ts = _number(esr["sample_us"], "esr.sample_us") * 1e-6
     if ts < 20e-6 - 1e-12:
         raise ValueError("esr.sample_us must be at least 20 (B2902B timer limit).")
@@ -140,6 +143,7 @@ def _parse(document):
         "total": total, "step": step, "ceiling": ceiling, "hold_s": hold_s,
         "recover_s": recover_s, "repeats": repeats, "ref_ms": ref_ms, "fit_ref_s": fit_ref_s,
         "window": window, "compliance_v": v_max, "sequence": sequence, "shifts": shifts,
+        "expected_serial": execution["expected_serial"],
     }
 def validate_esr_test(document):
     config, parsed = _parse(document)
@@ -157,7 +161,7 @@ def build_esr_plan(document):
         "will_enable_output": False,
         "channel": instrument["channel"],
         "resource": instrument["visa_address"],
-        "expected_serial": config["execution"]["expected_serial"],
+        "expected_serial": p["expected_serial"],
         "four_wire": bool(instrument.get("four_wire", True)),
         "capacitance_f": p["capacitance"],
         "drift_hold_c_f": p["hold_c"],
@@ -205,7 +209,7 @@ def validate_dual_esr(documents):
     first, second = ordered
     if first["instrument"]["visa_address"] != second["instrument"]["visa_address"]:
         raise ValueError("Both ESR profiles must use the same VISA resource.")
-    if first.get("execution", {}).get("expected_serial") != second.get("execution", {}).get("expected_serial"):
+    if settings_for(first)["expected_serial"] != settings_for(second)["expected_serial"]:
         raise ValueError("Both ESR profiles must specify the same expected serial.")
     roots = [Path(document["output"]["root_directory"]).resolve() for document in ordered]
     analysis = [document["output"].get("analysis_directory") for document in ordered]

@@ -59,10 +59,27 @@ output:
   root_directory: runs
   analysis_directory: analysis_outputs
   file_name: leakage_test_10min_7_8_ch1
-execution:
-  expected_serial: MY61391173
-  maximum_voltage_v: 3.81
-  maximum_current_a: 0.4
+# sweep: used by experiment.type charge_current_sweep, cv_hold_sweep, termination_current_factor_sweep, discharge_current_sweep or constant_power_discharge_sweep (example values, unused here)
+# sweep:
+#   discharge_current_a:
+#   - 0.8
+#   - 0.4
+#   repeats: 1
+#   initial_discharge: true
+# esr: used by experiment.type esr_current_step_test (example values, unused here)
+# esr:
+#   bias_a: [0]
+#   step_a: 0.2
+#   max_current_a: 0.2
+#   repeats: 4
+#   sample_us: 50
+#   pre_ms: 50
+#   pulse_ms: 1000
+#   post_ms: 50
+#   hold_s: 5
+#   recover_s: 10
+#   ref_ms: [0.25, 0.5, 1, 10, 100]
+#   fit_ref_s: [0.001, 0.01, 0.1]
 leakage:
   maximum_duration_s: 600
   schedule:
@@ -74,3 +91,35 @@ leakage:
   maximum_consecutive_read_failures: 2
   range_control:
     mode: step_down
+# profile: used by experiment.type profile_discharge_test (example values, unused here)
+# profile:
+#   kind: power
+#   steps:
+#   - duration_s: 20
+#     value: 1.0
+#   - duration_s: 10
+#     value: 0.0
+#   - duration_s: 20
+#     value: 0.6
+# profile_control: used by experiment.type profile_discharge_test (example values, unused here)
+# profile_control:
+#   maximum_current_a: 0.4
+#   update_interval_s: 1.0
+#   maximum_feedback_age_s: 2.5
+#   relative_tolerance: 0.05
+#   absolute_tolerance_w: 0.005
+#   startup_grace_s: 2.0
+#   maximum_tracking_error_s: 3.0
+#   zero_current_tolerance_a: 0.002
+#   voltage_lead: true
+#   regular_updates: true
+#   edge_compensation: true
+# power_control: used by experiment.type constant_power_discharge_sweep (example values, unused here)
+# power_control:
+#   maximum_current_a: 0.4
+#   update_interval_s: 0.2
+#   maximum_feedback_age_s: 2.5
+#   relative_tolerance: 0.05
+#   absolute_tolerance_w: 0.005
+#   startup_grace_s: 2.0
+#   maximum_tracking_error_s: 3.0

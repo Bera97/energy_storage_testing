@@ -1,12 +1,26 @@
-"""Shipped configs share one form per experiment type."""
+"""Shipped configs share one form: same sections in one order, unused ones commented out."""
 from collections import defaultdict
 from pathlib import Path
 import re
 import yaml
-CONFIGS = Path(__file__).resolve().parents[1] / "configs"
-EXCLUDED = {"esr_resistor_10mohm_ch1.yaml"}  # bench check with extra analysis keys
-OPTIONAL = {"execution", "execution.expected_serial", "execution.maximum_current_a",
-            "execution.maximum_voltage_v", "rest.maximum_abs_current_a"}
+CONFIGS = Path(__file__).resolve().parent.parent / "configs"
+EXCLUDED = {"esr_resistor_10mohm_ch1.yaml"}  # bench check kept as recorded
+OPTIONAL = {"rest.maximum_abs_current_a"}
+SECTIONS = ("sweep", "esr", "leakage", "profile", "profile_control", "power_control")
+BASE = ["schema_version", "experiment", "dut", "instrument", "acquisition",
+        "charge", "rest", "discharge", "output"]
+USED = {
+    "esr_current_step_test": {"esr"},
+    "leakage_current_test": {"leakage"},
+    "profile_discharge_test": {"profile", "profile_control"},
+    "constant_power_discharge_sweep": {"sweep", "power_control"},
+    "charge_current_sweep": {"sweep"},
+    "cv_hold_sweep": {"sweep"},
+    "termination_current_factor_sweep": {"sweep"},
+    "discharge_current_sweep": {"sweep"},
+    "preconditioning": set(),
+}
+LISTED = re.compile(r"^#? ?(" + "|".join(SECTIONS) + r"):\s*$")
 ALL = sorted(CONFIGS.glob("*.yaml"))
 UNIFORM = [path for path in ALL if path.name not in EXCLUDED]
 def document(path):
@@ -49,3 +63,17 @@ def test_output_names_do_not_contradict_channel_or_specimen():
         if channels - {channel} or specimens - {specimen}:
             wrong[path.name] = name
     assert not wrong, wrong
+def test_shipped_configs_carry_no_execution_block():
+    with_block = [path.name for path in UNIFORM if "execution" in document(path)]
+    assert not with_block, with_block
+def test_every_config_lists_all_sections_in_one_order():
+    bad = {}
+    for path in UNIFORM:
+        text = path.read_text(encoding="utf-8")
+        doc = yaml.safe_load(text)
+        kind = doc["experiment"]["type"]
+        listed = [match.group(1) for match in map(LISTED.match, text.splitlines()) if match]
+        expected_keys = BASE + [name for name in SECTIONS if name in USED[kind]]
+        if listed != list(SECTIONS) or list(doc) != expected_keys:
+            bad[path.name] = {"listed": listed, "keys": list(doc)}
+    assert not bad, bad
