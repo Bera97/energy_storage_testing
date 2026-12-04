@@ -115,7 +115,7 @@ Things worth knowing:
 Each experiment type is selected by `experiment.type`. Below, only the parts that differ are shown; everything else is the common profile above.
 ### preconditioning
 Plain cycling: charge, rest, discharge, rest, repeated `experiment.cycles` times. Use it to condition a cell or as a baseline. No type-specific section; the whole experiment is set by `charge`, `rest`, `discharge` and `experiment.cycles`.
-- Profiles: `preconditioning.channel1.yaml`, `preconditioning.channel2.yaml`, `preconditioning.template.yaml`, `preconditioning.*.test_run.yaml`.
+- Profiles: `preconditioning.channel1.yaml`, `preconditioning.channel2.yaml`, `preconditioning.template.yaml`, `preconditioning.test_run.yaml`, `preconditioning.lic.test_run.yaml`, `preconditioning.parallel.lic.test_run.yaml` and `zero_current_rest.example.yaml` (an example with `rest.mode: zero_current_logging`).
 - Output: one recording per phase (`metadata.json`, `measurements.csv`, `COMPLETE`). Analysis writes per-phase exports plus `summary.json`, `summary.csv` and `ANALYSIS_COMPLETE`.
 ### charge_current_sweep
 Repeats the same cycles at several charge currents to compare them.
@@ -148,7 +148,7 @@ charge:
     mode: from_cv_entry              # or after_current_threshold
     current_reference: configured_charge_current
     current_factor: 0.1
-    hold_time_s:         # the swept durations[15][30][60]
+    hold_time_s: [15, 30, 60]        # the swept durations
 sweep:
   repeats: 1
   initial_discharge: true
@@ -215,12 +215,12 @@ profile_control:
   edge_compensation: false     # optional, default false
 ```
 - At least one step must discharge.
-- Profiles: `profile_current_trial_7_8_ch1.yaml`, `profile_current_trial_5_6_ch2.yaml`, `profile_power_trial_*`, `profile_power_edge_*`, `profile_power_lead_7_8_ch1.yaml`, `profile_power_regular_7_8_ch1.yaml`.
+- Profiles: `profile_current_trial_7_8_ch1.yaml`, `profile_current_trial_5_6_ch2.yaml`, `profile_power_trial_7_8_ch1.yaml`, `profile_power_trial_5_6_ch2.yaml`, `profile_power_edge_7_8_ch1.yaml`, `profile_power_edge_5_6_ch2.yaml`, `profile_power_lead_7_8_ch1.yaml`, `profile_power_regular_7_8_ch1.yaml`.
 ### esr_current_step_test
 Measures the series resistance (ESR) of a cell or assembly with instrument-timed current steps. The channel holds a bias current (positive charges, negative discharges), then the SMU transient system outputs a short step and samples voltage, current and time with one timer. Resistance is read at fixed reference times after the step, so always quote the reference time. The common `charge`, `rest` and `discharge` sections are required by the schema but ignored.
 ```yaml
 esr:
-  bias_a:                   # bias currents in A (positive charges); 0 = steps from rest
+  bias_a: [0]                  # bias currents in A (positive charges); 0 = steps from rest
   step_a: 0.2                  # step size in A
   max_current_a: 0.2           # optional current ceiling
   repeats: 4                   # bursts per bias
@@ -250,7 +250,7 @@ leakage:
   early_stop:
     enabled: false             # when true also: minimum_duration_s, window_s, relative_change,
                                # check_interval_s, consecutive_checks
-  report_times_s:[60][300][600]
+  report_times_s: [60, 300, 600]
   final_window_s: 120
   maximum_consecutive_read_failures: 2   # default 2, at most 10
   range_control:
