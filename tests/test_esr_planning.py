@@ -12,7 +12,6 @@ PROFILES = (
     "esr_interrupt_discharge_7_8_ch1.yaml",
     "esr_interrupt_charge_7_8_ch1.yaml",
     "esr_interrupt_paired_7_8_ch1.yaml",
-    "esr_resistor_10mohm_ch1.yaml",
 )
 DELETE = object()
 def load(name):
@@ -45,10 +44,6 @@ def test_interrupt_profiles_use_the_measured_drift_model():
     assert plan["predicted_cumulative_voltage_shift_v"] == pytest.approx([expected])
     shifts = build_esr_plan(load("esr_interrupt_paired_7_8_ch1.yaml"))["predicted_cumulative_voltage_shift_v"]
     assert shifts[0] < -0.2 and shifts[1] == pytest.approx(0.0, abs=1e-12)
-def test_resistor_profile_has_a_narrow_window_and_no_capacitive_drift():
-    plan = build_esr_plan(load("esr_resistor_10mohm_ch1.yaml"))
-    assert plan["voltage_window_v"] == [-0.05, 0.05]
-    assert max(abs(x) for x in plan["predicted_cumulative_voltage_shift_v"]) < 0.001
 def test_predicted_shifts_formula():
     walk = predicted_shifts([{"bias_a": -0.2, "targets_a": [0.0]}], 20.0, 6, 20.0, 2.0, 12.0, 40.0, 70.0)
     assert walk[0] == pytest.approx(-0.2 * 20.0 / 40.0 - 6 * 0.2 * 22.0 / 70.0)

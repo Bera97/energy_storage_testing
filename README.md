@@ -239,7 +239,6 @@ specimen `5&6` on channel 2 as `*_5_6_ch2.yaml`):
 - `esr_interrupt_discharge_7_8_ch1.yaml`: six interruptions while discharging at 0.2 A; the voltage walks down about 0.06 V per burst.
 - `esr_interrupt_charge_7_8_ch1.yaml`: five interruptions while charging at 0.2 A.
 - `esr_interrupt_paired_7_8_ch1.yaml`: a discharge group, then a charge group, ending near the start voltage.
-- `esr_resistor_10mohm_ch1.yaml`: bench check for a 10 mOhm resistor with a narrow voltage window; verified offline only through `python -m smu`.
 Required `esr:` fields: `bias_a` (list, A; positive charges), `step_a`, `repeats`, `sample_us` (at least 20),
 `pre_ms`, `pulse_ms`, `post_ms`, `hold_s` (hold before the bursts of each bias), `recover_s` (hold between
 bursts) and `ref_ms` (reference times, well inside `pulse_ms`). Optional: `max_current_a`, `aperture_fraction`

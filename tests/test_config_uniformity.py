@@ -4,7 +4,6 @@ from pathlib import Path
 import re
 import yaml
 CONFIGS = Path(__file__).resolve().parent.parent / "configs"
-EXCLUDED = {"esr_resistor_10mohm_ch1.yaml"}  # bench check kept as recorded
 OPTIONAL = {"rest.maximum_abs_current_a"}
 SECTIONS = ("sweep", "esr", "leakage", "profile", "profile_control", "power_control")
 BASE = ["schema_version", "experiment", "dut", "instrument", "acquisition",
@@ -22,7 +21,7 @@ USED = {
 }
 LISTED = re.compile(r"^#? ?(" + "|".join(SECTIONS) + r"):\s*$")
 ALL = sorted(CONFIGS.glob("*.yaml"))
-UNIFORM = [path for path in ALL if path.name not in EXCLUDED]
+UNIFORM = ALL
 def document(path):
     return yaml.safe_load(path.read_text(encoding="utf-8"))
 def paths(node, prefix=""):
