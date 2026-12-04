@@ -6,11 +6,11 @@ The procedure is charge, rest, discharge, rest, repeated for the configured cycl
 
 ## Contents
 
-**Getting started:** [One command](#one-command) ? [Safety and scope](#safety-and-scope) ? [Environment](#environment) ? [YAML configuration](#yaml-configuration)
+**Getting started:** [One command](#one-command) · [Safety and scope](#safety-and-scope) · [Environment](#environment) · [YAML configuration](#yaml-configuration)
 
-**Procedures:** [Single channel](#single-channel) ? [Two channels on one instrument](#two-channels-on-one-instrument) ? [Recordings and analysis](#recordings-and-analysis) ? [Constant-current discharge sweeps](#constant-current-discharge-sweeps) ? [ESR current-step test](#esr-current-step-test) ? [Leakage-current test](#leakage-current-test) ? [Profile discharge test](#profile-discharge-test)
+**Procedures:** [Single channel](#single-channel) · [Two channels on one instrument](#two-channels-on-one-instrument) · [Recordings and analysis](#recordings-and-analysis) · [Constant-current discharge sweeps](#constant-current-discharge-sweeps) · [ESR current-step test](#esr-current-step-test) · [Leakage-current test](#leakage-current-test) · [Profile discharge test](#profile-discharge-test)
 
-**Reference:** [Developer commands](#developer-commands) ? [Layout](#layout) ? [Extension points and deferred experiments](#extension-points-and-deferred-experiments) ? [Charging-current sweep planning](#charging-current-sweep-planning) ? [Optional recorded zero-current rest](#optional-recorded-zero-current-rest) ? [Experimental constant-power planning and controller](#experimental-constant-power-planning-and-controller) ? [Constant-power discharge sweeps (experimental)](#constant-power-discharge-sweeps-experimental)
+**Reference:** [Developer commands](#developer-commands) · [Layout](#layout) · [Extension points and deferred experiments](#extension-points-and-deferred-experiments) · [Charging-current sweep planning](#charging-current-sweep-planning) · [Optional recorded zero-current rest](#optional-recorded-zero-current-rest) · [Experimental constant-power planning and controller](#experimental-constant-power-planning-and-controller) · [Constant-power discharge sweeps (experimental)](#constant-power-discharge-sweeps-experimental)
 
 **History:** [Hardware evidence log](#hardware-evidence-log)
 
@@ -82,6 +82,8 @@ Set specimen identity, ratings, channel, VISA address, sensing, sampling, cycle 
 Repository profiles are specimen-specific examples, not universally safe templates.
 Unknown fields and duplicate YAML keys are rejected.
 The `output` section carries all folder names: `root_directory` for recordings, `analysis_directory` for analysis exports, and `file_name` for the `<timestamp>_<file_name>` run folder used by the one-command interface.
+
+Every profile in `configs/` has the same shape: `schema_version`, `experiment`, `dut` (with `ratings`), `instrument`, `acquisition`, `charge` (with `termination`), `rest`, `discharge` and `output`, followed by the six experiment-specific sections `sweep`, `esr`, `leakage`, `profile`, `profile_control` and `power_control`. The sections an experiment type uses are active; the others are commented out with example values. To adapt a profile to another type, set `experiment.type`, comment out the sections the old type used and uncomment the new type's. Every profile states `rest.mode` explicitly (`outputs_off` or `zero_current_logging`). `tests/test_config_uniformity.py` enforces this layout.
 
 Execution normally reads the expected serial from a concrete USB VISA address,
 the voltage ceiling from `dut.ratings.maximum_voltage_v`, and the current
@@ -166,6 +168,7 @@ establish hardware readiness.
 - `DUAL_COMPLETE` records dual-batch finalization after successful cleanup and evidence validation.
 - A finalized whole-single-experiment analysis contains combined summaries, per-phase exports, and `ANALYSIS_COMPLETE`. Individual phase-export API results contain `analysis.csv` and `summary.json` without that whole-export marker.
 - Completion markers describe distinct lifecycle stages, not proof against later modification.
+- Metadata files are replaced atomically. A transient Windows `PermissionError` (for example from antivirus or an indexer holding the file) is retried for about 0.75 s before the run fails.
 - Analyze only finalized, unchanged inputs. Validation is not a transactional filesystem snapshot.
 - Signed quantities retain measured signs. Directional totals are nonnegative magnitudes, not automatically device-labelled delivered or absorbed energy.
 - Integration covers the first-to-last recorded sample, not unrecorded transitions or rests.
@@ -243,13 +246,13 @@ Required `esr:` fields: `bias_a` (list, A; positive charges), `step_a`, `repeats
 `pre_ms`, `pulse_ms`, `post_ms`, `hold_s` (hold before the bursts of each bias), `recover_s` (hold between
 bursts) and `ref_ms` (reference times, well inside `pulse_ms`). Optional: `max_current_a`, `aperture_fraction`
 (0.8), `margin_v` (0.10), `window_v` (LOW, HIGH override of the safe window), `fit_ref_s` (seconds, for the
-fits) and `drift_hold_c_f` / `drift_cycle_c_f` (effective capacitances, 40 F and 70 F, for the voltage-drift
+fits; default 0.01, 0.1, 1, 2, 5 and 8, stated explicitly in the interruption profiles; the rest profiles use 0.001, 0.01 and 0.1) and `drift_hold_c_f` / `drift_cycle_c_f` (effective capacitances, 40 F and 70 F, for the voltage-drift
 prediction). A burst outputs bias, then bias plus or minus `step_a`, then bias; a step that ends near 0 A is an
 interruption.
 A run folder holds `esr_bursts.csv` (raw samples), `esr_monitor.csv` (holds), `esr_metadata.json` (plan,
 profile and outcome), `esr_summary.csv` and `COMPLETE`. `--analyze` writes `esr_summary.csv`, `esr_by_bias.csv`,
 `esr_fit.csv` and `ANALYSIS_COMPLETE` to `output.analysis_directory`, and refuses a profile that differs from
-the one recorded in the run.
+the one recorded in the run. `--execute --analyze` is refused before connecting if `output.analysis_directory` is missing.
 - The summary and by-bias values subtract the extrapolated pre-step trend. With current still flowing for seconds
   they include a ramp term of about t/C, so use `esr_fit.csv` beyond about 100 ms.
 - The fit reports interruptions as recovery-referenced resistance (voltage after the interruption minus the
@@ -314,10 +317,11 @@ and `edge_compensation` default to false. Bundled profiles: `profile_current_tri
 
 ## Developer commands
 ```powershell
-python -m pyflakes smu.py drivers acquisition experiments recording analysis checks tests
+python -m pyflakes smu.py drivers acquisition experiments recording analysis checks
 python -m pytest tests -q
 git --no-pager diff --check
 ```
+Do not run pyflakes on `tests`: several test modules import pytest fixtures from sibling test modules, which pyflakes reports as unused or redefined.
 The public experiment CLI is `python -m smu`; it calls operation functions
 directly rather than constructing argument lists for backend parsers.
 The legacy `python -m experiments` planning entry point and the parsers in
@@ -371,6 +375,7 @@ independent proof that every underlying resource closed.
 | `acquisition/monitored_acquisition.py` | Monitored acquisition |
 | `acquisition/phase_trace_transport.py` | Shared charge/discharge trace lifecycle |
 | `acquisition/` | Spot, buffered, monitored, and dual trace acquisition |
+| `recording/atomic_replace.py` | Atomic file replacement with a brief retry on Windows file locks |
 | `recording/` | CSV, metadata, manifests, and recording finalization |
 | `analysis/export_experiment.py` | Single-experiment export and shared console presentation |
 | `analysis/dual_experiment.py` | Persisted dual-batch validation and analysis export |
