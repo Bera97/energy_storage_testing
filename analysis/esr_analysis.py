@@ -237,7 +237,7 @@ def fit_run(run_dir, destination, ref_s):
             if not values:
                 cells.append("n/a".rjust(16))
             else:
-                spread = statistics.pstdev(values) if len(values) > 1 else 0.0
+                spread = statistics.stdev(values) if len(values) > 1 else 0.0
                 cells.append(f"{statistics.median(values) * 1e3:.2f}+-{spread * 1e3:.2f}".rjust(16))
         print(f"{key[0]:+8.3f} {key[1]:>9} {key[2]:>5} {len(groups[key]):>3} " + " ".join(cells))
     return {"bursts": len(rows), "fitted": sum(1 for r in rows if r["kind"]), "rows": rows,
@@ -255,7 +255,7 @@ def aggregate(rows, ref_ms):
             key = f"{ref:g}" if ref != "end" else "end"
             values = [r["r"][key] for r in items if r["r"].get(key) is not None and not r["flags"].startswith("extraction_failed")]
             entry[f"r_{key}_median_ohm"] = statistics.median(values) if values else None
-            entry[f"r_{key}_std_ohm"] = statistics.pstdev(values) if len(values) > 1 else None
+            entry[f"r_{key}_std_ohm"] = statistics.stdev(values) if len(values) > 1 else None
         table.append(entry)
     return table
 
