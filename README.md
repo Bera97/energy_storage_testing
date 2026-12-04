@@ -371,10 +371,9 @@ independent proof that every underlying resource closed.
 | `experiments/esr_dual_execution.py` | Two-channel ESR run in one shared session |
 | `experiments/` | Planning, phase controllers, monitoring, and execution coordination |
 | `drivers/` | Instrument/session/channel I/O and SCPI helpers |
-| `acquisition/monitored_acquisition.py` | Monitored acquisition and streaming CSV subclass |
+| `acquisition/monitored_acquisition.py` | Monitored acquisition |
 | `acquisition/phase_trace_transport.py` | Shared charge/discharge trace lifecycle |
 | `acquisition/` | Spot, buffered, monitored, and dual trace acquisition |
-| `recording/run_data.py` | Snapshot export and destination preparation |
 | `recording/` | CSV, metadata, manifests, and recording finalization |
 | `analysis/export_experiment.py` | Single-experiment export and shared console presentation |
 | `analysis/dual_experiment.py` | Persisted dual-batch validation and analysis export |
